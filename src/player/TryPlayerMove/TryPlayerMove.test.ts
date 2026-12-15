@@ -192,3 +192,85 @@ describe('wall contact (overbounce 1, allFraction)', () => {
   });
 });
 
+
+describe('ramp seams (seam lift)', () => {
+  const NY = 0.57; // ramp face normal.y: steep enough to surf
+  const NZ = Math.sqrt(1 - NY * NY);
+  const HEIGHT = 512;
+  const SEGMENT = 128;
+  const SPEED = 800;
+
+  /**
+   * A long ramp built from many short brushes, faces +z, ridden along x. Every
+   * other brush sits `lip` units higher along its normal, like the float hull
+   * seams of the CS2 import (lips of 0.001 to 0.25 units on jukecity).
+   */
+  function seamRamp(lip: number): World {
+    const world = new World();
+    const depth = (HEIGHT * NY) / NZ;
+    for (let x = -4096, i = 0; x < 4096; x += SEGMENT, i++) {
+      const lift = i % 2 === 0 ? 0 : lip;
+      world.solids.push({
+        planes: [
+          { normal: vec3(0, NY, NZ), dist: lift },
+          { normal: vec3(0, -1, 0), dist: 0 },
+          { normal: vec3(0, 0, -1), dist: depth },
+          { normal: vec3(1, 0, 0), dist: x + SEGMENT },
+          { normal: vec3(-1, 0, 0), dist: -x },
+          { normal: vec3(0, 1, 0), dist: HEIGHT + lift },
+          { normal: vec3(0, 0, 1), dist: lift },
+        ],
+        min: vec3(x, 0, -depth),
+        max: vec3(x + SEGMENT, HEIGHT + 1, 1),
+      });
+    }
+    return world;
+  }
+
+  /** Ride +x across the seams, strafing into the face. Returns the worst one-tick horizontal speed loss. */
+  function ride(world: World): { worstLoss: number; distance: number } {
+    // Hull corner (z = -16, y = 0) half a unit off the face at mid height.
+    const y = HEIGHT * 0.6;
+    const start = vec3(-3000.37, y, -(y * NY) / NZ + 16 + 0.5);
+    const player = new PlayerController(world, makeSettings(), start);
+    player.velocity.x = SPEED;
+    player.yaw = -90; // looking +x: strafe right pushes -z, into the face
+    player.input.left = true;
+    let worstLoss = 0;
+    let previous = player.horizontalSpeed;
+    for (let i = 0; i < 256; i++) {
+      player.tick(DT);
+      worstLoss = Math.max(worstLoss, previous - player.horizontalSpeed);
+      previous = player.horizontalSpeed;
+    }
+    expect(player.onGround).toBe(false);
+    return { worstLoss, distance: player.origin.x - start.x };
+  }
+
+  it('crosses exactly coplanar seams without losing speed', () => {
+    const { worstLoss, distance } = ride(seamRamp(0));
+    expect(worstLoss).toBeLessThan(1);
+    expect(distance).toBeGreaterThan(SPEED * 256 * DT * 0.99);
+  });
+
+  for (const lip of [0.04, 0.1, 0.25]) {
+    it(`crosses ${lip}u seam lips without stopping`, () => {
+      const { worstLoss, distance } = ride(seamRamp(lip));
+      expect(worstLoss).toBeLessThan(1);
+      expect(distance).toBeGreaterThan(SPEED * 256 * DT * 0.99);
+    });
+  }
+
+  it('still stops at a real wall across the ramp', () => {
+    const world = seamRamp(0);
+    world.solids.push(brushFromAABB(vec3(-2800, -64, -1024), vec3(-2780, 1024, 64)));
+    const start = vec3(-3000.37, HEIGHT * 0.6, -((HEIGHT * 0.6 * NY) / NZ) + 16 + 0.5);
+    const player = new PlayerController(world, makeSettings(), start);
+    player.velocity.x = SPEED;
+    player.yaw = -90;
+    player.input.left = true;
+    for (let i = 0; i < 128; i++) player.tick(DT);
+    expect(player.origin.x).toBeLessThan(-2800 - 15);
+    expect(Math.abs(player.velocity.x)).toBeLessThan(1);
+  });
+});
