@@ -1,6 +1,6 @@
 {
   "name": "@unsurf/cs-movement",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Counter-Strike / Source-engine movement physics: bhop, surf, air-strafing, ladders, and plane-based brush collision. Renderer-agnostic, zero runtime dependencies.",
   "keywords": [
     "counter-strike",
@@ -16,10 +16,10 @@
   "author": "unsurf",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/unsurf/cs-movement.git"
+    "url": "git+https://github.com/8liam/cs-movement.git"
   },
-  "homepage": "https://github.com/unsurf/cs-movement#readme",
-  "bugs": "https://github.com/unsurf/cs-movement/issues",
+  "homepage": "https://github.com/8liam/cs-movement#readme",
+  "bugs": "https://github.com/8liam/cs-movement/issues",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
