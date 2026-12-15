@@ -106,3 +106,42 @@ describe('ladders: CS tuning (sv_ladder_scale_speed, ClimbSpeed, IGNORE_JUMP_TIM
   });
 });
 
+
+describe('ladders: topping out onto a ledge level with the ladder top', () => {
+  /**
+   * Wall at x 100 whose roof (y 128) is level with the top of a west-facing
+   * ladder. The volume pokes a hair (2 * DIST_EPSILON) above the roof, as a
+   * map import padding its ladder boxes does, so a player standing on the
+   * roof edge still overlaps it.
+   */
+  function ledgeWorld(): World {
+    const world = new World();
+    world.solids.push(brushFromAABB(vec3(-512, -64, -512), vec3(512, 0, 512))); // floor
+    world.solids.push(brushFromAABB(vec3(100, 0, -200), vec3(512, 128, 200))); // wall, roof at y 128
+    const volume: LadderVolume = {
+      ...brushFromAABB(vec3(80, 0, -24), vec3(100, 128.0625, 24)),
+      facing: vec3(-1, 0, 0),
+    };
+    world.ladders.push(volume);
+    return world;
+  }
+
+  it('climbs onto the roof and stays off the ladder while W is still held', () => {
+    const player = new PlayerController(ledgeWorld(), makeSettings(), vec3(83, 1, 0));
+    player.yaw = -90; // face +x, into the wall
+    player.pitch = 30;
+    player.input.forward = true;
+    let grabs = 0;
+    let wasOn = false;
+    for (let i = 0; i < 2 * 128; i++) {
+      player.tick(DT);
+      const on = player.onLadder !== null;
+      if (on && !wasOn) grabs++;
+      wasOn = on;
+    }
+    expect(grabs).toBe(1);
+    expect(player.onLadder).toBeNull();
+    expect(player.onGround).toBe(true);
+    expect(player.origin.y).toBeCloseTo(128, 0);
+  });
+});

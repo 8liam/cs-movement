@@ -22,6 +22,7 @@ import {
   LADDER_SCALE_SPEED,
   LADDER_SLOW_CLIMB_MODIFIER,
   LADDER_SPEED,
+  LADDER_UNDERFOOT_HEIGHT,
 } from './Ladder.config.js';
 
 const ZERO = vec3();
@@ -41,6 +42,7 @@ export function checkLadder(ctx: MovementContext): LadderVolume | null {
 
   // Only grab when airborne, or when deliberately walking into the ladder.
   if (!ctx.onGround) return ladder;
+  if (ladder.max.y - (ctx.origin.y + ctx.mins.y) < LADDER_UNDERFOOT_HEIGHT) return null;
   const yawRad = ctx.yaw * DEG2RAD;
   const facingDot = -Math.sin(yawRad) * -ladder.facing.x + -Math.cos(yawRad) * -ladder.facing.z;
   if (ctx.input.forward && facingDot > 0.3) return ladder;
