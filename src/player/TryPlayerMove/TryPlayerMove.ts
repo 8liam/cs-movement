@@ -37,6 +37,11 @@ const liftTrace: TraceResult = createTraceResult();
 /** Last ramp face each mover surfed, so a tick that hits a seam first still knows its ramp. */
 const lastRamp = new WeakMap<MovementContext, Vec3>();
 
+/** Drop the remembered ramp face, so a respawned mover starts like a new one. */
+export function forgetRamp(ctx: MovementContext): void {
+  lastRamp.delete(ctx);
+}
+
 function isSurfNormal(n: Vec3): boolean {
   return n.y > SURF_MIN_NORMAL_Y && n.y < STANDABLE_NORMAL;
 }

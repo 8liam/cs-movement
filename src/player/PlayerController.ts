@@ -38,7 +38,7 @@ import { commandMaxSpeed } from './CurrentMaxSpeed/CurrentMaxSpeed.js';
 import { checkWater, createWaterProbes, resetWaterProbes } from './CheckWater/CheckWater.js';
 import { WATER_LEVEL } from './CheckWater/CheckWater.config.js';
 import type { WaterLevel, WaterProbes } from './CheckWater/CheckWater.types.js';
-import { tryPlayerMove } from './TryPlayerMove/TryPlayerMove.js';
+import { forgetRamp, tryPlayerMove } from './TryPlayerMove/TryPlayerMove.js';
 import { checkWaterJump, waterJump } from './WaterJump/WaterJump.js';
 import { waterMove } from './WaterMove/WaterMove.js';
 import { START_OF_TICK_LIFTOFF_VELOCITY } from './CategorizePosition/CategorizePosition.config.js';
@@ -282,6 +282,7 @@ export class PlayerController implements MovementContext {
     copy(this.currPos, this.spawn);
     this.onGround = false;
     this.surfaceFriction = 1;
+    set(this.groundNormal, 0, 1, 0);
     this.onLadder = false;
     set(this.ladderNormal, 0, 0, 0);
     this.ladderJumpAllowedAt = 0;
@@ -298,10 +299,20 @@ export class PlayerController implements MovementContext {
     this.maxSpeed = this.settings.runSpeed;
     this.rawDuckPrev = false;
     this.lastDuckTime = Number.NEGATIVE_INFINITY;
+    this.fullDuckX = 0;
+    this.fullDuckZ = 0;
+    this.prevEye = EYE_STAND;
+    this.currEye = EYE_STAND;
+    this.landPunch = 0;
+    this.fallVelocity = 0;
+    this.stuckTicks = 0;
+    this.blockedTicks = 0;
     this.stamina = 0;
     this.groundTicksSinceLanding = 0;
     this.hasJumpedBefore = false;
+    this.surfing = false;
     this.surfedSinceGrounded = false;
+    forgetRamp(this);
     set(this.landingVelocity, 0, 0, 0);
     this.lastHopQuality = null;
   }
