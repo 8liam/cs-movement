@@ -4,11 +4,12 @@
 // ramp-base regression that doesn't map to a single behavior folder.
 
 import { describe, expect, it } from 'vitest';
-import { vec3 } from '../math/vec3';
+import { set, vec3 } from '../math/vec3';
 import { World } from '../physics/World/World';
 import { brushFromAABB, brushFromOrientedBox } from '../physics/Collision/Collision';
 import { PlayerController } from './PlayerController';
 import { WATER_LEVEL } from './CheckWater/CheckWater.config';
+import { EYE_DUCK, EYE_STAND } from './Duck/Duck.config';
 import { DEFAULT_SETTINGS } from '../settings/Settings';
 import type { Settings } from '../settings/Settings';
 
@@ -423,6 +424,53 @@ describe('water', () => {
     expect(player.waterLevel).toBe(WATER_LEVEL.NotInWater);
     expect(player.waterJumpTime).toBe(0);
     expect(player.waterJumpVel.z).toBe(0);
+  });
+});
+
+describe('respawn', () => {
+  /** Every field except the view angles, key state, the clock, the tick log and scratch. */
+  function lifeState(player: PlayerController): Record<string, unknown> {
+    const {
+      world, settings, log, yaw, pitch, input, oldJump, time, waterProbes, contactsThisTick,
+      wishDir, moveEnd, tmpA, tmpB, traceResult, ...life
+    } = player;
+    return Object.fromEntries(Object.entries(life).filter(([name]) => name !== 'tickHistory'));
+  }
+
+  it('leaves the state of a new player', () => {
+    const settings = makeSettings({ viewPunch: true });
+    const spawn = vec3(0, 600, 0);
+    const player = new PlayerController(makeWorld(), settings, spawn);
+    player.input.forward = true;
+    run(player, 256);
+    expect(player.onGround).toBe(true);
+    player.input.duck = true;
+    run(player, 64);
+    expect(player.ducked).toBe(true);
+    expect(player.fullDuckZ).not.toBe(0);
+    // Counters and flags this life did not reach.
+    player.surfing = true;
+    player.surfedSinceGrounded = true;
+    player.landPunch = 5;
+    player.fallVelocity = 500;
+    player.stuckTicks = 7;
+    player.blockedTicks = 2;
+    set(player.groundNormal, 0, 0.8, 0.6);
+
+    player.respawn();
+    expect(lifeState(player)).toEqual(lifeState(new PlayerController(makeWorld(), settings, spawn)));
+  });
+
+  it('the camera starts at standing height after dying ducked, also through the reset key', () => {
+    const player = new PlayerController(makeWorld(), makeSettings(), vec3(0, 5, 0));
+    player.input.duck = true;
+    run(player, 128);
+    expect(player.currEye).toBe(EYE_DUCK);
+    player.input.duck = false;
+    player.input.reset = true;
+    player.tick(DT);
+    expect(player.prevEye).toBe(EYE_STAND);
+    expect(player.currEye).toBe(EYE_STAND);
   });
 });
 
