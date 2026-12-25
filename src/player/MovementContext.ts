@@ -12,9 +12,10 @@
 // reason the original monolithic class reused them.
 
 import type { Vec3 } from '../math/vec3.js';
-import type { LadderVolume, TraceResult } from '../physics/Collision/Collision.types.js';
+import type { TraceResult } from '../physics/Collision/Collision.types.js';
 import type { World } from '../physics/World/World.js';
 import type { Settings } from '../settings/Settings.js';
+import type { WaterLevel, WaterProbes } from './CheckWater/CheckWater.types.js';
 import type { ContactLog } from './ContactLog/ContactLog.js';
 
 /** Shared by every behavior that turns ctx.yaw/pitch (degrees) into a direction vector. */
@@ -56,9 +57,26 @@ export interface MovementContext {
   lastDuckTime: number; // m_flLastDuckTime: ctx.time when a duck last finished
   fullDuckX: number; // m_vecLastPositionAtFullCrouchSpeed
   fullDuckZ: number;
+  /**
+   * mv->m_flMaxSpeed: the max speed for this tick. Set once at the start of
+   * the tick from the walk key, the velocity and the stamina the tick began
+   * with, then cropped by the duck. Every move in the tick reads this value.
+   */
+  maxSpeed: number;
   /** Simulated seconds since spawn (gpGlobals->curtime). */
   time: number;
-  onLadder: LadderVolume | null;
+  /** MOVETYPE_LADDER: on a ladder as of the last ladderMove. */
+  onLadder: boolean;
+  /** m_vecLadderNormal: the ladder face being climbed, pointing away from it. */
+  readonly ladderNormal: Vec3;
+  /** Source's WL_* level from the last checkWater: 0 dry, 1 feet, 2 waist (swimming from here), 3 eyes. */
+  waterLevel: WaterLevel;
+  /** m_flWaterJumpTime: milliseconds left of a hop out of the water onto a ledge; 0 when not water jumping. */
+  waterJumpTime: number;
+  /** m_vecWaterJumpVel: the push into the ledge held for the whole water jump (only x/z are used). */
+  readonly waterJumpVel: Vec3;
+  /** This tick's water samples, one per body probe (see CheckWater). */
+  readonly waterProbes: WaterProbes;
   /** True while standing on a surf-steep slope (airborne rules, no friction). */
   surfing: boolean;
   /** True from the moment surfing starts until the next real ground landing. */
@@ -78,8 +96,9 @@ export interface MovementContext {
   readonly input: InputState;
 
   oldJump: boolean; // was +jump held last tick (Source's pogo-stick check)
-  ladderCooldown: number; // seconds before ladder can re-grip after jump-off
-  ladderJumpAllowedAt: number; // ctx.time before which jump is ignored after grabbing a ladder
+  ladderJumpAllowedAt: number; // m_ignoreLadderJumpTime: ctx.time before which jump is ignored after grabbing a ladder
+  /** m_bHasWalkMovedSinceLastJump: false from a jump press until the next ground move. Gates the ledge ladder catch. */
+  hasWalkMovedSinceLastJump: boolean;
   fallVelocity: number;
   groundTicksSinceLanding: number; // ground-friction ticks elapsed since landing
   /** True once a real jump (via checkJump) has ever launched this life — gates the perfect-bhop carry. */

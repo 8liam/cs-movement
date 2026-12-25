@@ -28,3 +28,13 @@ describe('tick history', () => {
     expect(early.some((l) => / c\[-?\d+\.\d\d,-?\d+\.\d\d,-?\d+\.\d\d@\d+\.\d\d/.test(l))).toBe(true);
   });
 });
+
+describe('tick history flags', () => {
+  it('marks ticks spent at least waist-deep in water with w', () => {
+    const world = new World();
+    world.water.push(brushFromAABB(vec3(-512, -512, -512), vec3(512, 0, 512)));
+    const player = new PlayerController(world, structuredClone(DEFAULT_SETTINGS), vec3(0, -200, 0));
+    player.tick(1 / 128);
+    expect(player.tickHistoryText()).toMatch(/ Aw in:-$/);
+  });
+});

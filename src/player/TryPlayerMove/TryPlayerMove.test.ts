@@ -10,6 +10,9 @@ import { vec3 } from '../../math/vec3';
 import { World } from '../../physics/World/World';
 import { brushFromAABB, brushFromOrientedBox } from '../../physics/Collision/Collision';
 import { PlayerController } from '../PlayerController';
+import { WATER_LEVEL } from '../CheckWater/CheckWater.config';
+import type { WaterLevel } from '../CheckWater/CheckWater.types';
+import { tryPlayerMove } from './TryPlayerMove';
 import { DEFAULT_SETTINGS } from '../../settings/Settings';
 import type { Settings } from '../../settings/Settings';
 
@@ -261,6 +264,26 @@ describe('ramp seams (seam lift)', () => {
     });
   }
 
+  /** Slide +x along the face with tryPlayerMove alone, pressed into it. Returns the distance covered. */
+  function slide(waterLevel: WaterLevel): number {
+    const y = HEIGHT * 0.6;
+    const start = vec3(-3000.37, y, -(y * NY) / NZ + 16 + 0.5);
+    const player = new PlayerController(seamRamp(0.25), makeSettings(), start);
+    player.waterLevel = waterLevel;
+    for (let i = 0; i < 64; i++) {
+      player.velocity.x = SPEED;
+      player.velocity.z = -50;
+      tryPlayerMove(player, DT);
+    }
+    return player.origin.x - start.x;
+  }
+
+  it('is for dry surfing only: a swimmer is stopped by a lip, as in Source', () => {
+    // The first raised segment starts at x = -2944, 40 units ahead of the hull.
+    expect(slide(WATER_LEVEL.Feet)).toBeGreaterThan(SPEED * 64 * DT * 0.99);
+    expect(slide(WATER_LEVEL.Waist)).toBeLessThan(41);
+  });
+
   it('still stops at a real wall across the ramp', () => {
     const world = seamRamp(0);
     world.solids.push(brushFromAABB(vec3(-2800, -64, -1024), vec3(-2780, 1024, 64)));
@@ -272,5 +295,32 @@ describe('ramp seams (seam lift)', () => {
     for (let i = 0; i < 128; i++) player.tick(DT);
     expect(player.origin.x).toBeLessThan(-2800 - 15);
     expect(Math.abs(player.velocity.x)).toBeLessThan(1);
+  });
+});
+
+// Source re-tests the end of every completed sweep with a hull that does not
+// move, and refuses the move when that says solid. The two tests only
+// disagree through rounding, so the world here is rigged to make them.
+describe('end of move stuck test', () => {
+  class SolidAtTheEnd extends World {
+    override isPositionFree(): boolean {
+      return false;
+    }
+  }
+
+  it('a completed sweep whose end tests as solid does not move the player and stops them', () => {
+    const player = new PlayerController(new SolidAtTheEnd(), makeSettings(), vec3(0, 100, 0));
+    player.velocity.x = 200;
+    tryPlayerMove(player, DT);
+    expect(player.origin).toEqual(vec3(0, 100, 0));
+    expect(player.velocity).toEqual(vec3(0, 0, 0));
+  });
+
+  it('with a free end the same move goes through', () => {
+    const player = new PlayerController(new World(), makeSettings(), vec3(0, 100, 0));
+    player.velocity.x = 200;
+    tryPlayerMove(player, DT);
+    expect(player.origin.x).toBeCloseTo(200 * DT, 12);
+    expect(player.velocity.x).toBe(200);
   });
 });

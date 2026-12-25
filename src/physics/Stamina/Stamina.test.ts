@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS } from '../../settings/Settings';
 import type { Settings } from '../../settings/Settings';
 import { GRAVITY } from '../../constants';
 import { JUMP_VELOCITY } from '../../player/Jump/Jump.config';
-import { currentMaxSpeed } from '../../player/CurrentMaxSpeed/CurrentMaxSpeed';
+import { commandMaxSpeed } from '../../player/CurrentMaxSpeed/CurrentMaxSpeed';
 import { addStamina, recoverStamina, staminaJumpMultiplier, staminaSpeedMultiplier } from './Stamina';
 
 const DT = 1 / 128;
@@ -101,7 +101,7 @@ describe('stamina (opt-in, disabled by default)', () => {
   it('max speed is cut by (1 - stamina/100)^2', () => {
     const player = new PlayerController(makeWorld(), enabled(), vec3(0, 5, 0));
     player.stamina = 50;
-    expect(currentMaxSpeed(player)).toBeCloseTo(DEFAULT_SETTINGS.runSpeed * 0.25, 6);
+    expect(commandMaxSpeed(player)).toBeCloseTo(DEFAULT_SETTINGS.runSpeed * 0.25, 6);
   });
 
   it('landing adds 0.05 stamina per u/s of fall speed', () => {

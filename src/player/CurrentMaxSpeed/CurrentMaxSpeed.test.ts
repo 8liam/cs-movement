@@ -4,7 +4,7 @@ import { brushFromAABB } from '../../physics/Collision/Collision';
 import { World } from '../../physics/World/World';
 import { DEFAULT_SETTINGS } from '../../settings/Settings';
 import { PlayerController } from '../PlayerController';
-import { accelerateModifiers, currentMaxSpeed } from './CurrentMaxSpeed';
+import { accelerateModifiers, commandMaxSpeed, cropMaxSpeedForDuck } from './CurrentMaxSpeed';
 
 function player(): PlayerController {
   const world = new World();
@@ -12,22 +12,26 @@ function player(): PlayerController {
   return new PlayerController(world, structuredClone(DEFAULT_SETTINGS), vec3(0, 0.5, 0));
 }
 
-describe('currentMaxSpeed walk handling (CheckParameters)', () => {
+describe('commandMaxSpeed walk handling (CheckParameters)', () => {
   it('walk crops max speed to 130 only while within 25 u/s of walk speed', () => {
     const p = player();
     p.input.walk = true;
     p.velocity.x = 150;
-    expect(currentMaxSpeed(p)).toBe(DEFAULT_SETTINGS.walkSpeed);
+    expect(commandMaxSpeed(p)).toBe(DEFAULT_SETTINGS.walkSpeed);
     p.velocity.x = 160;
-    expect(currentMaxSpeed(p)).toBe(DEFAULT_SETTINGS.runSpeed);
+    expect(commandMaxSpeed(p)).toBe(DEFAULT_SETTINGS.runSpeed);
   });
 
   it('ignores the walk key while ducking', () => {
     const p = player();
     p.input.walk = true;
     p.ducked = true;
+    p.duckFlag = true;
     p.duckFrac = 1;
-    expect(currentMaxSpeed(p)).toBeCloseTo(DEFAULT_SETTINGS.crouchSpeed, 6);
+    expect(commandMaxSpeed(p)).toBe(DEFAULT_SETTINGS.runSpeed);
+    p.maxSpeed = commandMaxSpeed(p);
+    cropMaxSpeedForDuck(p);
+    expect(p.maxSpeed).toBeCloseTo(DEFAULT_SETTINGS.crouchSpeed, 6);
     expect(accelerateModifiers(p).walking).toBe(false);
   });
 
@@ -38,6 +42,7 @@ describe('currentMaxSpeed walk handling (CheckParameters)', () => {
     expect(accelerateModifiers(p).speedFactor).toBeCloseTo(0.52, 6);
     p.input.walk = false;
     p.ducked = true;
+    p.duckFlag = true;
     expect(accelerateModifiers(p).speedFactor).toBeCloseTo(0.34, 6);
   });
 });

@@ -2,7 +2,7 @@
 
 Counter-Strike / Source-engine movement physics as a standalone TypeScript library.
 
-Bhop, surf, air-strafing, ladders, ducking, stamina, and plane-based brush collision.
+Bhop, surf, air-strafing, ladders, swimming, ducking, stamina, and plane-based brush collision.
 Renderer-agnostic. Zero runtime dependencies. Runs headless in Node.
 
 ```bash
@@ -45,7 +45,7 @@ console.log(player.horizontalSpeed); // ~250
 
 ## How it works
 
-The simulation is a single `tick(dt)` call that runs the full Source engine pipeline: duck, ladder check, jump, ground/air movement, collision, landing. It mutates the player's own fields — no allocation per tick.
+The simulation is a single `tick(dt)` call that runs the full Source engine pipeline: duck, ladder, water check, jump, ground/air/swim movement, collision, landing. It mutates the player's own fields, with no allocation per tick.
 
 **What you bring:** geometry (brushes), a render loop, and input.
 **What this provides:** the physics. Read `player.origin` and `player.velocity` each frame to draw.
@@ -70,12 +70,68 @@ const ramp = brushFromOrientedBox(
 );
 world.solids.push(ramp);
 
-// Ladder
-world.ladders.push({
-  ...brushFromAABB(vec3(60, 0, -24), vec3(100, 600, 24)),
-  facing: vec3(-1, 0, 0),
-});
+// Ladder: a solid brush. Any side face can be climbed.
+world.ladders.push(brushFromAABB(vec3(96, 0, -24), vec3(100, 600, 24)));
+
+// Water: a volume, never solid. Its top face is the surface.
+world.water.push(brushFromAABB(vec3(-256, 0, -256), vec3(256, 96, 256)));
 ```
+
+### Ladders
+
+Ladder brushes go in `world.ladders`. They are solid, like `CONTENTS_LADDER` brushes in a CS:GO map, and any convex brush works. This is a port of `CGameMovement::LadderMove` and `CCSGameMovement::OnLadder`.
+
+- A player who holds a movement key grabs a ladder when a hull trace of 2 units along the move direction hits one. The face that was hit gives the climb direction (`player.ladderNormal`). The top face of a brush is never climbable.
+- A climber stays on while a trace of 10 units into that face still hits the ladder. There is no regrip delay.
+- Each key adds 200 u/s before the 0.78 scale, so forward climbs at 156 u/s and forward plus strafe at a diagonal is the fastclimb. Walk or duck climbs at 0.34 of that.
+- Jump pushes off at 270 u/s along the face normal. It is ignored for 0.2 seconds after a grab, except that a climber with ground under the feet does a normal jump in that time. The cliff-edge catch below starts no such wait.
+- A player who walks off a ledge (not after a jump), holds a movement key, falls slower than 50 u/s and has both horizontal velocity components non-zero is put on a ladder found within 24 units behind them, 6 units down. This is CS:GO's cliff-edge catch.
+
+Since 0.6.0 a ladder is a brush, not a volume with a `facing` vector. A padded trigger-style volume from an older map has to become the thin solid brush at the rungs, or the player will stand in front of an invisible wall.
+
+### Trace rules
+
+`world.trace` and `traceBox` are a port of the CS:GO engine trace for hull sweeps (`CM_BoxTrace` and what it calls in `engine/cmodel.cpp`):
+
+- A sweep hits a face only if its end reaches or passes it. A move that ends short of a face is not a hit, however close.
+- A hit stops 0.03125 (`DIST_EPSILON`) short of the face.
+- A hull that starts touching or inside a brush is `startSolid`. If it never gets out, `allSolid` is set and `fraction` is 0.
+- A trace whose start and end are equal is a position test. Touching counts as solid.
+- `contents` holds the contents bits of the brush that was hit (`CONTENTS_SOLID`, plus `CONTENTS_LADDER` for a ladder).
+
+A brush with six axis-aligned sides takes the engine's box path, any other brush its general path. Give a general brush its axis-aligned bevel planes, as `brushFromOrientedBox` does and as a map compiler does.
+
+A hull of zero size is a ray. A ray that starts in a brush and reaches the next one before it is out of the first is still in solid there: the second brush is not a hit. A hull in the same place is stopped by it.
+
+### Not ported: the ledge mantle helper
+
+CS:GO has `sv_ledge_mantle_helper` (default 1), meant to carry a player who jumps at a window holding forward and duck onto the sill. It is left out because in the March 2019 source it can never start. The code only accepts a ledge within 12 units of the point 16 units under the feet, but it looks for the ledge at twice the distance to the wall plus 1.5 units, and a wall cannot be nearer than 5.97 units to the 20 unit feet hull of a player whose own 32 unit hull is clear. That puts the ledge at least 13.4 units away. Valve's code, run tick by tick next to this library through 1.4 million ticks of jumps at windows, vents and ledges in all three modes, never started one.
+
+### Water
+
+Water volumes go in `world.water`. They do not collide with anything. They only decide where the player swims, the way `CONTENTS_WATER` brushes do in Source. This is CS:GO's default water (`sv_water_swim_mode 0`), ported from `CGameMovement::CheckWater`, `WaterMove`, `CheckWaterJump` and `WaterJump`.
+
+Three points up the middle of the hull are tested each tick: 1 unit above the feet, the hull's mid height (36 standing, 27 ducked) and the eyes (64 standing, 46 ducked). `player.waterLevel` is how many of them are wet, 0 to 3. A point exactly on a volume's top face is dry, as in Source, so a player standing in water 36 units deep wades and in 37 units swims.
+
+| `waterLevel` | Movement |
+| --- | --- |
+| `0`, `1` (feet) | Normal walking and jumping at full speed |
+| `2` (waist), `3` (eyes) | Swimming: no gravity, 3D movement along the view, top speed 80% of max speed (200 of 250) |
+
+While swimming:
+
+- No input sinks the player at 48 u/s.
+- Holding jump sets vertical speed to 100 u/s every tick. At the surface this is the bob: the player rises until the waist leaves the water, gravity takes over for about 7 units, and the cycle repeats. Jump never launches a real jump from waist-deep water.
+- Swimming forward while looking up adds lift (`forwardmove * forward.z * 2`, capped at 260), so looking up 30 degrees climbs at 60.
+- Friction and acceleration act on the whole 3D velocity, so strafing gains nothing under water.
+- Landing on the bottom costs no stamina.
+- Ducking while at least waist-deep does not shift the feet up. Standing back up still drops them 9 units, as in CS:GO.
+
+Exactly waist-deep and facing a ledge within 24 units whose top is under the point 8 units above the eyes, the player hops out: 256 u/s up, then up to 2 seconds held against the wall at 50 u/s with no air control. `player.waterJumpTime` is the time left in milliseconds.
+
+Source samples each of the three points at most once per tick unless it has moved more than a unit since. That is ported too, so `waterLevel` after a slow tick can be the level from where the tick started.
+
+Not ported: Danger Zone's surface float (`sv_water_swim_mode 1`), slime, `+moveup`/`+movedown`, swim sounds and splashes.
 
 ### Player fields
 
@@ -86,9 +142,12 @@ world.ladders.push({
 | `onGround`, `groundNormal` | Grounded state + surface normal |
 | `ducked`, `ducking`, `duckFrac` | `ducked` = ducked hull is active; `ducking` = duck/unduck transition in progress; `duckFrac` = CS's `m_flDuckAmount`, 0→1 (drives eye height and the speed crop) |
 | `surfing` | True on steep-but-surfable slopes |
-| `onLadder` | Current `LadderVolume` or `null` |
+| `onLadder`, `ladderNormal` | On a ladder, and the normal of the face being climbed. A climber resting at the foot of a ladder has `onGround` true as well, as in CS:GO |
+| `waterLevel` | `0` dry, `1` feet, `2` waist (swimming from here), `3` eyes. Compare with `WATER_LEVEL` |
+| `waterJumpTime` | Milliseconds left of a hop out of the water onto a ledge, `0` otherwise |
 | `horizontalSpeed` | `length2D(velocity)` — the HUD number |
-| `eyeHeight` | Eye height for the current duck amount (eased like CS's `SetDuckedEyeOffset`) |
+| `eyeHeight` | Eye height for the current duck amount (eased like CS's `SetDuckedEyeOffset`): 64.062561 standing, 46.044968 ducked, the values a CS:GO client gets from the server's 64 and 46 |
+| `maxSpeed` | Max speed for the current tick (CS's `mv->m_flMaxSpeed`): `runSpeed`, cut by the walk key, stamina and the duck amount |
 | `stamina` | Fatigue pool in CS units, 0–`settings.stamina.max` (only when `settings.stamina.enabled`) |
 | `lastHopQuality` | `'perfect'` / `'normal'` / `null` (only when `settings.perf.enabled`) |
 
@@ -118,7 +177,7 @@ settings.airAccelerate = 100;   // KZ server default (CS:GO is 12)
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `autobhop` | `true` | Holding jump re-hops every grounded tick |
-| `bhopSpeedClamp` | `true` | Clamps takeoff to 1.1x `runSpeed` (not the duck/walk-cropped speed) |
+| `bhopSpeedClamp` | `true` | Clamps takeoff to 286 u/s: 1.1 x 260, the player max speed CS:GO uses for every weapon (not `runSpeed`, and not the duck/walk-cropped speed) |
 | `noPrestrafe` | `true` | Ground speed ceiling prevents prestrafe carry |
 | `airAccelerate` | `100` | `sv_airaccelerate` — CS:GO default is `12` |
 | `runSpeed` / `walkSpeed` / `crouchSpeed` | `250` / `130` / `85` | Max speeds in units/sec |
@@ -145,16 +204,22 @@ Everything is exported from `@unsurf/cs-movement`.
 - `PlayerController` — the main class. Constructor: `(world, settings, spawn, opts?)`
 - `PlayerOptions` — `{ log?: (msg: string) => void }`
 - Methods: `tick(dt)`, `respawn()`, `bindInput(el)`, `tickHistoryText()`
-- Properties: `origin`, `velocity`, `yaw`, `pitch`, `onGround`, `ducked`, `surfing`, `onLadder`, `input`, `stamina`, `lastHopQuality`, `horizontalSpeed`, `eyeHeight`, `mins`, `maxs`, `prevPos`/`currPos`, `prevEye`/`currEye`, `landingVelocity`, `landPunch`
+- Properties: `origin`, `velocity`, `yaw`, `pitch`, `onGround`, `ducked`, `surfing`, `onLadder`, `ladderNormal`, `waterLevel`, `waterJumpTime`, `input`, `stamina`, `maxSpeed`, `lastHopQuality`, `horizontalSpeed`, `eyeHeight`, `mins`, `maxs`, `prevPos`/`currPos`, `prevEye`/`currEye`, `landingVelocity`, `landPunch`
 
 ### World & Collision
 
-- `World` — `{ solids: Brush[], ladders: LadderVolume[] }`
+- `World`: `{ solids: Brush[], ladders: Brush[], water: Brush[] }`
+- `world.trace(start, end, mins, maxs, out?)`: hull sweep through solids and ladders
+- `world.isPositionFree(origin, mins, maxs)`: position test
+- `world.pointContents(point)`: contents bits at a point (`CONTENTS_SOLID` alone inside a solid, else `CONTENTS_WATER` and `CONTENTS_LADDER` bits)
+- `world.isPointInWater(point)`: is the point inside any water volume
 - `brushFromAABB(min, max)` — axis-aligned box
 - `brushFromOrientedBox(center, halfExtents, ax, ay, az)` — oriented box
-- `traceBox(start, end, mins, maxs)` — hull sweep
+- `traceBox(start, end, mins, maxs, brushes, out?)`: hull sweep through a brush list
+- `beginTrace`, `clipTraceToBrushes`, `clipTraceToCandidates`, `endTrace`: the same sweep in steps, for brush lists with different contents or a broadphase of your own
 - `boxInBrush(origin, mins, maxs, brush)` — containment test
-- Types: `Brush`, `LadderVolume`, `Plane`, `TraceResult`
+- `pointInBrush(point, brush)`: point containment as Source's point contents sees it. Faces count as inside, except a face that points straight up
+- Types: `Brush`, `Plane`, `TraceResult`, `WaterLevel`
 
 ### Settings
 
@@ -175,7 +240,7 @@ Everything is exported from `@unsurf/cs-movement`.
 
 ### Constants
 
-`GRAVITY`, `RUN_SPEED`, `WALK_SPEED`, `CROUCH_SPEED`, `STANDABLE_NORMAL`, `JUMP_HEIGHT`, `JUMP_VELOCITY`, `HULL_HALF_WIDTH`, `HULL_STAND_HEIGHT`, `HULL_DUCK_HEIGHT`, `EYE_STAND`, `EYE_DUCK`, `LADDER_SPEED`, `STEP_HEIGHT`, `M_YAW`, `PITCH_CLAMP`, plus per-module tunables.
+`GRAVITY`, `RUN_SPEED`, `WALK_SPEED`, `CROUCH_SPEED`, `PLAYER_MAX_SPEED`, `STANDABLE_NORMAL`, `JUMP_HEIGHT`, `JUMP_VELOCITY`, `HULL_HALF_WIDTH`, `HULL_STAND_HEIGHT`, `HULL_DUCK_HEIGHT`, `EYE_STAND`, `EYE_DUCK`, `LADDER_SPEED`, `LADDER_DISTANCE`, `CONTENTS_SOLID`, `CONTENTS_WATER`, `CONTENTS_LADDER`, `DIST_EPSILON`, `STEP_HEIGHT`, `M_YAW`, `PITCH_CLAMP`, `WATER_LEVEL`, `SWIM_JUMP_VELOCITY`, `WATER_SINK_SPEED`, `WATER_MOVE_SPEED_MULTIPLIER`, `WATERJUMP_HEIGHT`, plus per-module tunables.
 
 ## License
 

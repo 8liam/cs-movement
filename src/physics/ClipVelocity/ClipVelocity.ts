@@ -16,7 +16,10 @@ import { DIST_EPSILON } from '../Collision/Collision.config.js';
  * DIST_EPSILON so the next sweep can't start re-penetrating the plane.
  */
 export function clipVelocity(vel: Vec3, normal: Vec3, overbounce: number): void {
-  const backoff = (vel.x * normal.x + vel.y * normal.y + vel.z * normal.z) * overbounce;
+  // Both dot products sum z, x, y: Source's x, y, z order (see Collision.ts).
+  // On a slanted plane the second one is a rounding residue, and its sign
+  // decides whether the epsilon push below happens.
+  const backoff = (vel.z * normal.z + vel.x * normal.x + vel.y * normal.y) * overbounce;
   vel.x -= normal.x * backoff;
   vel.y -= normal.y * backoff;
   vel.z -= normal.z * backoff;
@@ -24,7 +27,7 @@ export function clipVelocity(vel: Vec3, normal: Vec3, overbounce: number): void 
   // Iterate once to make sure we aren't still moving through the plane. The
   // correction is never smaller than DIST_EPSILON (a near-parallel crossing
   // would otherwise leave the player grazing the plane forever).
-  let adjust = vel.x * normal.x + vel.y * normal.y + vel.z * normal.z;
+  let adjust = vel.z * normal.z + vel.x * normal.x + vel.y * normal.y;
   if (adjust < 0) {
     adjust = Math.min(adjust, -DIST_EPSILON);
     vel.x -= normal.x * adjust;

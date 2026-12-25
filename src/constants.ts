@@ -16,6 +16,12 @@ export const GRAVITY = 800; // sv_gravity, u/s^2
 export const RUN_SPEED = 250; // knife/no-weapon speed, practical max
 export const WALK_SPEED = 130; // +speed (shift) — flat value, not a %
 export const CROUCH_SPEED = 85; // ~CROUCH_SPEED_FACTOR of 250
+/**
+ * CS_PLAYER_SPEED_RUN: player->m_flMaxspeed. CS:GO sets it once at spawn and
+ * no weapon changes it, so it stays 260 while a knife runs at 250. The bhop
+ * takeoff clamp and the upward swim wish both read it.
+ */
+export const PLAYER_MAX_SPEED = 260;
 
 // -- Movement mechanics ---------------------------------------------------
 // Used by StepMove, StayOnGround, TryPlayerMove, and CategorizePosition alike.

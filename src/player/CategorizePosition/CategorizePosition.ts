@@ -7,7 +7,8 @@
 import { STANDABLE_NORMAL } from '../../constants.js';
 import { copy, set, vec3, type Vec3 } from '../../math/vec3.js';
 import type { TraceResult } from '../../physics/Collision/Collision.types.js';
-import { addStamina } from '../../physics/Stamina/Stamina.js';
+import { checkWater } from '../CheckWater/CheckWater.js';
+import { WATER_LEVEL } from '../CheckWater/CheckWater.config.js';
 import type { MovementContext } from '../MovementContext.js';
 import { STEP_HEIGHT } from '../StepMove/StepMove.config.js';
 import { GROUND_TRACE_DIST, NON_JUMP_VELOCITY, QUADRANTS, RISING_SURFACE_FRICTION } from './CategorizePosition.config.js';
@@ -60,17 +61,24 @@ function traceQuadrants(ctx: MovementContext, traceDist: number): Vec3 | null {
 
 export function categorizePosition(ctx: MovementContext): void {
   ctx.surfaceFriction = 1;
+  // The water level is refreshed first, on every categorize ("doing it after
+  // can get us stuck on the bottom in water").
+  checkWater(ctx);
 
-  // Moving up faster than this and we can't be "on" anything.
-  if (ctx.velocity.y > NON_JUMP_VELOCITY) {
+  // Moving up faster than this and we can't be "on" anything. On a ladder
+  // any upward speed will do ("on ladder moving up, so not on ground either").
+  if (ctx.velocity.y > NON_JUMP_VELOCITY || (ctx.velocity.y > 0 && ctx.onLadder)) {
     ctx.onGround = false;
     return;
   }
 
   // Previously grounded: look STEP_HEIGHT further down and follow the ground,
-  // so walking down slopes/stairs doesn't pop into the air.
+  // so walking down slopes/stairs doesn't pop into the air. Not with the eyes
+  // under water: a submerged player is never pulled down onto the bottom. Not
+  // on a ladder either: only MOVETYPE_WALK follows the ground.
   const wasOnGround = ctx.onGround;
-  const traceDist = wasOnGround ? GROUND_TRACE_DIST + STEP_HEIGHT : GROUND_TRACE_DIST;
+  const followGround = wasOnGround && !ctx.onLadder && ctx.waterLevel < WATER_LEVEL.Eyes;
+  const traceDist = followGround ? GROUND_TRACE_DIST + STEP_HEIGHT : GROUND_TRACE_DIST;
   const tr = ctx.world.trace(
     ctx.origin,
     set(ctx.tmpA, ctx.origin.x, ctx.origin.y - traceDist, ctx.origin.z),
@@ -95,9 +103,11 @@ export function categorizePosition(ctx: MovementContext): void {
 
   // Only a player who was already on the ground is snapped down to it; a
   // landing keeps the position the move left it at.
-  if (wasOnGround && mainFraction > 0 && mainFraction < 1) copy(ctx.origin, mainEndPos);
+  if (followGround && mainFraction > 0 && mainFraction < 1) copy(ctx.origin, mainEndPos);
   copy(ctx.groundNormal, normal);
   ctx.onGround = true;
+  // SetGroundEntity: standing on something ends any water jump.
+  ctx.waterJumpTime = 0;
   if (!wasOnGround) {
     ctx.groundTicksSinceLanding = 0;
     // Only y gets clipped by the floor plane's normal this tick — x/z still
@@ -105,14 +115,9 @@ export function categorizePosition(ctx: MovementContext): void {
     // walkMove's friction gets a chance to bleed it, so a perfect rejump
     // has something real to carry back to (see PerfBonus).
     set(ctx.landingVelocity, ctx.velocity.x, ctx.velocity.y, ctx.velocity.z);
-    // OnLand: landing cost scales with how fast the player was falling.
-    if (ctx.settings.stamina.enabled && ctx.fallVelocity > 0) {
-      const { landCost, max } = ctx.settings.stamina;
-      ctx.stamina = addStamina(ctx.stamina, landCost * ctx.fallVelocity, max);
-    }
-    if (ctx.settings.viewPunch && ctx.fallVelocity > 250) {
-      ctx.landPunch = Math.min((ctx.fallVelocity - 250) * 0.012, 10);
-    }
   }
-  ctx.fallVelocity = 0;
+  // SetGroundEntity: "mv->m_vecVelocity.z = 0".
+  ctx.velocity.y = 0;
+  // The landing cost and the fall speed reset live in CheckFalling, which a
+  // swimming tick never reaches.
 }
