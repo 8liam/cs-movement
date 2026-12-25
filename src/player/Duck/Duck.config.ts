@@ -7,8 +7,15 @@
 export const HULL_HALF_WIDTH = 16; // 32x32 footprint
 export const HULL_STAND_HEIGHT = 72;
 export const HULL_DUCK_HEIGHT = 54;
-export const EYE_STAND = 64.09;
-export const EYE_DUCK = 46.04;
+/**
+ * Eye height above the feet as a CS:GO client renders it. The server's view
+ * offsets are 64 and 46 (see CheckWater), but they reach the client as a
+ * 10-bit float over 0..128, which turns them into these two values. The
+ * often quoted 64.09 is this plus the 0.03125 a standing player's feet rest
+ * above the floor.
+ */
+export const EYE_STAND = 64.062561;
+export const EYE_DUCK = 46.044968;
 /**
  * Airborne duck/unduck moves the feet by half the hull-height difference
  * (CCSGameMovement::FinishDuck / FinishUnDuck: viewDelta = -0.5 * (stand hull

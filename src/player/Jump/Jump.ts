@@ -4,29 +4,48 @@
  * Copyright 2026 unsurf
  * SPDX-License-Identifier: Apache-2.0
  */
+import { PLAYER_MAX_SPEED } from '../../constants.js';
 import { length, scale } from '../../math/vec3.js';
 import { finishGravity } from '../Gravity/Gravity.js';
 import { addStamina, staminaJumpMultiplier } from '../../physics/Stamina/Stamina.js';
+import { WATER_LEVEL } from '../CheckWater/CheckWater.config.js';
 import type { MovementContext } from '../MovementContext.js';
-import { BHOP_MAX_SPEED_FACTOR, JUMP_VELOCITY } from './Jump.config.js';
+import { BHOP_MAX_SPEED_FACTOR, JUMP_VELOCITY, SWIM_JUMP_VELOCITY } from './Jump.config.js';
 
 export function checkJump(ctx: MovementContext, dt: number): void {
-  if (!ctx.onGround) return;
   if (!ctx.input.jump) return;
+  // "See if we are waterjumping. If so, decrement count and return." The
+  // timer is in milliseconds and this takes seconds off it, as the C++ does.
+  if (ctx.waterJumpTime !== 0) {
+    ctx.waterJumpTime = Math.max(0, ctx.waterJumpTime - dt);
+    return;
+  }
+  // "Swimming, not jumping": at least waist-deep, held jump pins vertical
+  // velocity to 100 before the swim move. This is what bobs a player at the
+  // surface: up at about 100 until the waist clears the water, then gravity.
+  if (ctx.waterLevel >= WATER_LEVEL.Waist) {
+    ctx.onGround = false;
+    ctx.velocity.y = SWIM_JUMP_VELOCITY;
+    return;
+  }
+  // "The player jumped so this bool will remain false until the player next
+  // walks": set on every held jump that is not a swim push, grounded or not.
+  ctx.hasWalkMovedSinceLastJump = false;
+  if (!ctx.onGround) return;
   // Vanilla behavior: the press must happen on the ground — holding jump
   // from mid-air does nothing on landing. Autobhop skips that check.
   if (!ctx.settings.autobhop && ctx.oldJump) return;
 
-  // sv_enablebunnyhopping 0: clamp takeoff speed to 1.1 × maxspeed
+  // sv_enablebunnyhopping 0: clamp takeoff speed to 1.1 x max speed
   // (CCSGameMovement::PreventBunnyJumping), so hops don't compound speed.
-  // The reference is the player's BASE max speed (player->m_flMaxspeed, i.e.
-  // the weapon speed) — not the duck/walk-cropped mv->m_flMaxSpeed — so
-  // crouch-jumping or walk-jumping still clamps at 1.1 × run speed. The
+  // The reference is player->m_flMaxspeed, which CS:GO fixes at 260 for
+  // every weapon: not the weapon speed (250 with a knife) and not the
+  // duck/walk-cropped mv->m_flMaxSpeed. So every takeoff clamps at 286. The
   // whole 3D velocity is scaled, exactly like the C++. A perfect-bhop carry
   // (below) can restore more than this, but everything else — a late
   // rejump, autobhop, or a surf-derived landing — is left exactly here.
   if (ctx.settings.bhopSpeedClamp) {
-    const maxScaled = ctx.settings.runSpeed * BHOP_MAX_SPEED_FACTOR;
+    const maxScaled = PLAYER_MAX_SPEED * BHOP_MAX_SPEED_FACTOR;
     const speed = length(ctx.velocity);
     if (speed > maxScaled) {
       scale(ctx.velocity, ctx.velocity, maxScaled / speed);
@@ -60,7 +79,7 @@ export function checkJump(ctx: MovementContext, dt: number): void {
   // StartGravity already took off. Then the second half is applied right
   // here (FinishGravity), before the move — a standing jump therefore moves
   // with jump - g*dt on its first tick, not jump - g*dt/2.
-  if (ctx.ducking || ctx.duckFlag || ctx.ducked) ctx.velocity.y = JUMP_VELOCITY;
+  if (ctx.ducking || ctx.duckFlag) ctx.velocity.y = JUMP_VELOCITY;
   else ctx.velocity.y += JUMP_VELOCITY;
   // Fatigue scales the whole vertical velocity, using the stamina the player
   // arrived with (this jump's own cost is added afterwards).

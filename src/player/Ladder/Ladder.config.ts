@@ -4,8 +4,6 @@
  * Copyright 2026 unsurf
  * SPDX-License-Identifier: Apache-2.0
  */
-import { STEP_HEIGHT } from '../StepMove/StepMove.config.js';
-
 export const LADDER_SPEED = 200; // MAX_CLIMB_SPEED: base climb speed per input axis
 export const LADDER_JUMP_OFF_SPEED = 270; // push away from ladder on jump
 /** ClimbSpeed(): holding duck or walk climbs at this fraction (CS_PLAYER_SPEED_CLIMB_MODIFIER). */
@@ -18,13 +16,15 @@ export const LADDER_DAMPEN = 0.2;
 export const LADDER_ANGLE = -0.707;
 /** IGNORE_JUMP_TIME: seconds after grabbing a ladder during which jump is ignored. */
 export const LADDER_IGNORE_JUMP_TIME = 0.2;
-export const LADDER_REGRIP_COOLDOWN = 0.25; // seconds before the volume can re-grab after a jump-off (not in Source)
-/**
- * On the ground, a ladder whose top is less than this above the feet is
- * underfoot, not in front: it is not grabbed. Source attaches by tracing the
- * hull 2u along the wish direction, which never reaches a ladder top the
- * player stands level with. Without this, topping out onto a ledge level with
- * the ladder top re-grabs it while W is held and the climber bounces. One
- * step height (not in Source).
- */
-export const LADDER_UNDERFOOT_HEIGHT = STEP_HEIGHT;
+/** LadderDistance(): how far along the wish direction a walker's hull is traced for a ladder. */
+export const LADDER_DISTANCE = 2;
+/** LadderDistance() for a player already climbing: traced this far into the ladder to stay on it. */
+export const LADDER_DISTANCE_ATTACHED = 10;
+/** LADDER_EDGE_GRAB_DISTACE: how far back a player who walked off a ledge is traced for a ladder. */
+export const LADDER_EDGE_GRAB_DISTANCE = 24;
+/** LADDER_EDGE_GRAB_HEIGHT_DELTA: that trace starts this far below the feet. */
+export const LADDER_EDGE_GRAB_HEIGHT_DELTA = 6;
+/** The ledge catch only applies while falling slower than this (u/s). */
+export const LADDER_EDGE_MAX_FALL_SPEED = 50;
+/** A climber with solid this far under the feet counts as standing on the floor. */
+export const LADDER_FLOOR_PROBE_DEPTH = 1;

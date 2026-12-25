@@ -6,6 +6,7 @@ import { DEFAULT_SETTINGS } from '../../settings/Settings';
 import { PlayerController } from '../PlayerController';
 import { categorizePosition } from './CategorizePosition';
 import { NON_JUMP_VELOCITY } from './CategorizePosition.config';
+import { WATER_LEVEL } from '../CheckWater/CheckWater.config';
 
 function standingPlayer(): PlayerController {
   const world = new World();
@@ -116,3 +117,96 @@ describe('start-of-tick liftoff (PlayerMove, vel.z > 250)', () => {
   });
 });
 
+describe('categorizePosition in water', () => {
+  /** Floor at y = 0 with `depth` units of water on it; a player who was on the ground, now `height` above it. */
+  function hovering(depth: number, height: number): PlayerController {
+    const world = new World();
+    world.solids.push(brushFromAABB(vec3(-512, -16, -512), vec3(512, 0, 512)));
+    world.water.push(brushFromAABB(vec3(-512, 0, -512), vec3(512, depth, 512)));
+    const p = new PlayerController(world, structuredClone(DEFAULT_SETTINGS), vec3(0, height, 0));
+    p.onGround = true;
+    return p;
+  }
+
+  it('refreshes the water level first', () => {
+    const p = hovering(40, 1);
+    categorizePosition(p);
+    expect(p.waterLevel).toBe(WATER_LEVEL.Waist);
+  });
+
+  it('refreshes it even when rising too fast to be grounded', () => {
+    const p = hovering(40, 1);
+    p.velocity.y = NON_JUMP_VELOCITY + 1;
+    categorizePosition(p);
+    expect(p.onGround).toBe(false);
+    expect(p.waterLevel).toBe(WATER_LEVEL.Waist);
+  });
+
+  it('still follows the ground down a step while the eyes are dry', () => {
+    const p = hovering(40, 10);
+    categorizePosition(p);
+    expect(p.onGround).toBe(true);
+    expect(p.origin.y).toBeLessThan(0.1);
+  });
+
+  it('does not pull a submerged player down onto the bottom', () => {
+    const p = hovering(200, 10);
+    categorizePosition(p);
+    expect(p.waterLevel).toBe(WATER_LEVEL.Eyes);
+    expect(p.onGround).toBe(false);
+    expect(p.origin.y).toBe(10);
+  });
+
+  it('a submerged player within 2 units of the bottom is on it, without being moved', () => {
+    const p = hovering(200, 1.5);
+    categorizePosition(p);
+    expect(p.onGround).toBe(true);
+    expect(p.origin.y).toBe(1.5);
+  });
+
+  it('standing on ground ends a water jump (SetGroundEntity)', () => {
+    const p = hovering(40, 1);
+    p.waterJumpTime = 1500;
+    categorizePosition(p);
+    expect(p.onGround).toBe(true);
+    expect(p.waterJumpTime).toBe(0);
+  });
+});
+
+// "bMovingUp && MOVETYPE_LADDER" clears the ground with any upward speed, and
+// the ground-follow snap is for MOVETYPE_WALK only.
+describe('categorizePosition on a ladder', () => {
+  function climber(y: number): PlayerController {
+    const player = standingPlayer();
+    player.origin.y = y;
+    player.onLadder = true;
+    player.onGround = true;
+    return player;
+  }
+
+  it('any upward speed takes a climber off the ground; a walker needs more than 140', () => {
+    const climbing = climber(0.5);
+    climbing.velocity.y = 50;
+    categorizePosition(climbing);
+    expect(climbing.onGround).toBe(false);
+
+    const walking = standingPlayer();
+    walking.onGround = true;
+    walking.velocity.y = 50;
+    categorizePosition(walking);
+    expect(walking.onGround).toBe(true);
+  });
+
+  it('a grounded climber is not pulled down onto the floor', () => {
+    const player = climber(1.5);
+    categorizePosition(player);
+    expect(player.onGround).toBe(true);
+    expect(player.origin.y).toBe(1.5);
+
+    const walking = standingPlayer();
+    walking.origin.y = 1.5;
+    walking.onGround = true;
+    categorizePosition(walking);
+    expect(walking.origin.y).toBeLessThan(0.1);
+  });
+});

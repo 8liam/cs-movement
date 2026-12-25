@@ -5,31 +5,42 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 // Per-tick player simulation following Source's CGameMovement pipeline
-// (cstrike15_src@f82112a): duck -> ladder -> StartGravity -> CheckJumpButton
-// -> Friction/Accelerate (ground) or AirAccelerate (air/surf) + TryPlayerMove
-// -> CategorizePosition -> FinishGravity. All state is in Source units, Y-up.
+// (cstrike15_src@f82112a): duck -> ladder -> CheckWater -> StartGravity ->
+// CheckJumpButton -> Friction/Accelerate (ground) or AirAccelerate (air/surf)
+// + TryPlayerMove -> CategorizePosition -> FinishGravity. At least waist-deep
+// in water the middle is CheckWaterJump -> CheckJumpButton -> WaterMove with
+// no gravity at all. All state is in Source units, Y-up.
 //
 // This class IS a MovementContext (see MovementContext.ts) — its fields are
 // passed by reference to each extracted behavior (Jump, WalkMove, ...), so
 // tick() is a thin, ordered sequence of calls with no extra allocation.
 
+import { simpleSpline } from '../math/spline.js';
 import { type Vec3, clone, copy, length2D, set, vec3 } from '../math/vec3.js';
 import { recoverStamina } from '../physics/Stamina/Stamina.js';
 import { createTraceResult } from '../physics/Collision/Collision.js';
-import type { LadderVolume, TraceResult } from '../physics/Collision/Collision.types.js';
+import type { TraceResult } from '../physics/Collision/Collision.types.js';
 import type { World } from '../physics/World/World.js';
 import type { Settings } from '../settings/Settings.js';
 
 import { type InputState, type MovementContext } from './MovementContext.js';
-import { DUCK_MAXS, DUCK_MINS, STAND_MAXS, STAND_MINS, updateDuck } from './Duck/Duck.js';
+import { DUCK_MAXS, DUCK_MINS, STAND_MAXS, STAND_MINS, filterDuckKey, updateDuck } from './Duck/Duck.js';
 import { DUCK_SPEED_IDEAL, EYE_DUCK, EYE_STAND } from './Duck/Duck.config.js';
-import { checkLadder, ladderMove } from './Ladder/Ladder.js';
+import { fullLadderMove, ladderMove } from './Ladder/Ladder.js';
 import { checkJump } from './Jump/Jump.js';
 import { checkVelocity } from './CheckVelocity/CheckVelocity.js';
 import { finishGravity, startGravity } from './Gravity/Gravity.js';
 import { walkMove } from './WalkMove/WalkMove.js';
 import { airMove } from './AirMove/AirMove.js';
 import { categorizePosition } from './CategorizePosition/CategorizePosition.js';
+import { checkFalling } from './CheckFalling/CheckFalling.js';
+import { commandMaxSpeed } from './CurrentMaxSpeed/CurrentMaxSpeed.js';
+import { checkWater, createWaterProbes, resetWaterProbes } from './CheckWater/CheckWater.js';
+import { WATER_LEVEL } from './CheckWater/CheckWater.config.js';
+import type { WaterLevel, WaterProbes } from './CheckWater/CheckWater.types.js';
+import { tryPlayerMove } from './TryPlayerMove/TryPlayerMove.js';
+import { checkWaterJump, waterJump } from './WaterJump/WaterJump.js';
+import { waterMove } from './WaterMove/WaterMove.js';
 import { START_OF_TICK_LIFTOFF_VELOCITY } from './CategorizePosition/CategorizePosition.config.js';
 import { checkStuck } from './StuckCheck/StuckCheck.js';
 import { detectBlockedMove } from './BlockedMove/BlockedMove.js';
@@ -66,8 +77,18 @@ export class PlayerController implements MovementContext {
   lastDuckTime = Number.NEGATIVE_INFINITY;
   fullDuckX = 0;
   fullDuckZ = 0;
+  /** Max speed for the current tick (walk key, stamina and duck applied). */
+  maxSpeed: number;
   time = 0;
-  onLadder: LadderVolume | null = null;
+  onLadder = false;
+  readonly ladderNormal = vec3();
+
+  /** 0 dry, 1 feet wet, 2 waist-deep (swimming starts here), 3 eyes under. Compare with WATER_LEVEL. */
+  waterLevel: WaterLevel = WATER_LEVEL.NotInWater;
+  /** Milliseconds left of a hop out of the water onto a ledge; 0 when not water jumping. */
+  waterJumpTime = 0;
+  readonly waterJumpVel = vec3();
+  readonly waterProbes: WaterProbes = createWaterProbes();
 
   /** True while standing on a surf-steep slope (airborne rules, no friction). */
   surfing = false;
@@ -110,8 +131,8 @@ export class PlayerController implements MovementContext {
   // never touch input.jump on its own otherwise, since tests throughout this
   // codebase drive it directly (player.input.jump = true) without binding.
   private inputBound = false;
-  ladderCooldown = 0; // seconds before ladder can re-grip after jump-off
   ladderJumpAllowedAt = 0;
+  hasWalkMovedSinceLastJump = false;
   fallVelocity = 0;
   groundTicksSinceLanding = 0; // ground-friction ticks elapsed since landing
   // Gravity settling you onto the ground you spawned on isn't a jump landing
@@ -145,6 +166,7 @@ export class PlayerController implements MovementContext {
     this.origin = clone(spawn);
     this.prevPos = clone(spawn);
     this.currPos = clone(spawn);
+    this.maxSpeed = settings.runSpeed;
   }
 
   /**
@@ -167,7 +189,7 @@ export class PlayerController implements MovementContext {
   get eyeHeight(): number {
     // SetDuckedEyeOffset eases the view height with SimpleSpline.
     const t = this.duckFrac;
-    return EYE_STAND + (EYE_DUCK - EYE_STAND) * (3 * t * t - 2 * t * t * t);
+    return EYE_STAND + (EYE_DUCK - EYE_STAND) * simpleSpline(t);
   }
 
   get horizontalSpeed(): number {
@@ -260,14 +282,20 @@ export class PlayerController implements MovementContext {
     copy(this.currPos, this.spawn);
     this.onGround = false;
     this.surfaceFriction = 1;
-    this.onLadder = null;
+    this.onLadder = false;
+    set(this.ladderNormal, 0, 0, 0);
     this.ladderJumpAllowedAt = 0;
+    this.hasWalkMovedSinceLastJump = false;
+    this.waterLevel = WATER_LEVEL.NotInWater;
+    this.waterJumpTime = 0;
+    set(this.waterJumpVel, 0, 0, 0);
     this.ducked = false;
     this.ducking = false;
     this.duckFlag = false;
     this.duckHeld = false;
     this.duckFrac = 0;
     this.duckSpeed = DUCK_SPEED_IDEAL;
+    this.maxSpeed = this.settings.runSpeed;
     this.rawDuckPrev = false;
     this.lastDuckTime = Number.NEGATIVE_INFINITY;
     this.stamina = 0;
@@ -283,6 +311,7 @@ export class PlayerController implements MovementContext {
   tick(dt: number): void {
     copy(this.prevPos, this.currPos);
     this.prevEye = this.currEye;
+    resetWaterProbes(this);
 
     // Space stays pressed for as long as it's physically held; a queued
     // wheel notch is consumed for exactly this one tick and then gone,
@@ -297,48 +326,82 @@ export class PlayerController implements MovementContext {
       this.respawn();
     }
 
-    // PlayerMove: shot upward fast enough (jump pad, boost) and you are not on
-    // the ground, whatever the last categorize said. Must precede the duck
-    // update and the fall-speed sample so they see an airborne player.
-    if (this.onGround && this.velocity.y > START_OF_TICK_LIFTOFF_VELOCITY) this.onGround = false;
-
-    if (this.ladderCooldown > 0) this.ladderCooldown -= dt;
     this.time += dt;
-    updateDuck(this, dt);
+    // PlayerMove opens with CheckParameters: the duck key filter, then the
+    // max speed for the whole tick, from the velocity and the stamina the
+    // tick starts with. ReduceTimers (stamina recovery) comes after it.
+    filterDuckKey(this);
+    this.maxSpeed = commandMaxSpeed(this);
     if (this.settings.stamina.enabled) {
       this.stamina = recoverStamina(this.stamina, this.settings.stamina.recoveryRate, dt);
     }
 
     if (!checkStuck(this)) {
-      const ladder = checkLadder(this);
-      // A jump-off hands the rest of the tick to the walk/air move below,
-      // like Source switching movetype to WALK inside LadderMove.
-      const stillOnLadder = ladder !== null && ladderMove(this, dt, ladder);
-      if (!stillOnLadder) {
-        this.onLadder = null;
-        // FullWalkMove order: fall speed is sampled before any gravity, then
-        // half gravity, jump, ground friction/walk or air move, categorize,
-        // the other half gravity, and finally ground zeroes vertical speed.
-        if (!this.onGround) this.fallVelocity = -this.velocity.y;
-        startGravity(this, dt);
-        checkJump(this, dt);
-        if (this.onGround) {
-          this.velocity.y = 0;
-          this.fallVelocity = 0;
-        }
-        checkVelocity(this.velocity);
-        if (this.onGround) {
-          walkMove(this, dt);
-          this.groundTicksSinceLanding++;
+      // A climber is recategorized here (that is what puts the ground under
+      // a player at a ladder's foot). Anyone else keeps last tick's answer,
+      // unless shot upward fast enough (jump pad, boost) to leave the ground.
+      if (this.onLadder) categorizePosition(this);
+      else if (this.onGround && this.velocity.y > START_OF_TICK_LIFTOFF_VELOCITY) this.onGround = false;
+      // "If we are not on ground, store off how fast we are moving down."
+      // Before the duck, which can land the player by recategorizing.
+      if (!this.onGround) this.fallVelocity = -this.velocity.y;
+      updateDuck(this, dt);
+      // A push-off inside ladderMove clears onLadder and leaves the rest of
+      // the tick to the walk move below, like Source switching the movetype
+      // to WALK inside LadderMove. Time at a ladder's foot is ground time,
+      // so a push-off from there never counts as a perfect bhop (PerfBonus).
+      if (!ladderMove(this)) this.onLadder = false;
+      else if (this.onGround) this.groundTicksSinceLanding++;
+      if (this.onLadder) {
+        fullLadderMove(this, dt);
+      } else {
+        // FullWalkMove opens with CheckWater. The duck above saw last tick's
+        // waterLevel unless it recategorized.
+        const swimming = checkWater(this);
+        // FullWalkMove order: half gravity, jump, ground friction/walk or
+        // air move, categorize, the other half gravity, and finally ground
+        // zeroes vertical speed. Gravity is skipped, both halves, while at
+        // least waist-deep in water.
+        if (!swimming) startGravity(this, dt);
+        if (this.waterJumpTime !== 0) {
+          // Hopping out of the water onto a ledge: the stored push and
+          // nothing else until the timer runs out or the feet are dry.
+          waterJump(this, dt);
+          tryPlayerMove(this, dt);
+          checkWater(this);
+        } else if (swimming) {
+          if (this.waterLevel === WATER_LEVEL.Waist) checkWaterJump(this);
+          checkJump(this, dt);
+          waterMove(this, dt);
+          categorizePosition(this);
+          if (this.onGround) this.velocity.y = 0;
         } else {
-          airMove(this, dt);
+          checkJump(this, dt);
+          if (this.onGround) {
+            this.velocity.y = 0;
+            this.fallVelocity = 0;
+          }
+          checkVelocity(this.velocity);
+          if (this.onGround) {
+            walkMove(this, dt);
+            this.hasWalkMovedSinceLastJump = true;
+            this.groundTicksSinceLanding++;
+          } else {
+            airMove(this, dt);
+          }
+          categorizePosition(this);
+          checkVelocity(this.velocity);
+          if (!checkWater(this)) finishGravity(this, dt);
+          if (this.onGround) this.velocity.y = 0;
+          checkFalling(this);
         }
-        categorizePosition(this);
-        checkVelocity(this.velocity);
-        finishGravity(this, dt);
-        if (this.onGround) this.velocity.y = 0;
       }
     }
+
+    // CBasePlayer::PostThink, after every command: "if ( GetFlags() &
+    // FL_ONGROUND ) m_Local.m_flFallVelocity = 0". A fall speed that no
+    // landing check consumed (a swimmer touching the bottom) ends here.
+    if (this.onGround) this.fallVelocity = 0;
 
     detectBlockedMove(this);
 

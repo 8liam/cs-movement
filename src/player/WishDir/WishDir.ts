@@ -5,7 +5,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { normalize, set } from '../../math/vec3.js';
-import { currentMaxSpeed } from '../CurrentMaxSpeed/CurrentMaxSpeed.js';
 import { DEG2RAD, type MovementContext } from '../MovementContext.js';
 
 /** Horizontal wish direction from WASD + yaw, written into ctx.wishDir. Returns wishspeed. */
@@ -19,7 +18,7 @@ export function computeWish(ctx: MovementContext): number {
   const rz = -Math.sin(yawRad);
 
   set(ctx.wishDir, fx * fmove + rx * smove, 0, fz * fmove + rz * smove);
-  const maxspeed = currentMaxSpeed(ctx);
+  const maxspeed = ctx.maxSpeed;
   const len = normalize(ctx.wishDir);
   return len > 0 ? Math.min(len * maxspeed, maxspeed) : 0;
 }

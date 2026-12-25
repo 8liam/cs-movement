@@ -89,7 +89,7 @@ describe('perf: perfect-bhop velocity carry (opt-in, disabled by default)', () =
     player.input.jump = true;
     run(player, 1); // the instant rejump under test
     expect(player.lastHopQuality).toBe('perfect');
-    expect(player.horizontalSpeed).toBeCloseTo(landingSpeed, 1); // carried, not clamped down to ~275
+    expect(player.horizontalSpeed).toBeCloseTo(landingSpeed, 1); // carried, not clamped down to ~286
   });
 
   it('a rejump even one tick late gets nothing — no partial credit', () => {
@@ -249,6 +249,12 @@ describe('perf: perfect-bhop velocity carry (opt-in, disabled by default)', () =
   });
 });
 
+describe('jump impulse', () => {
+  it('is the sv_jump_impulse default, not sqrt(2 * 800 * 57)', () => {
+    expect(JUMP_VELOCITY).toBe(301.993377);
+  });
+});
+
 describe('bhopSpeedClamp reference speed (CCSGameMovement::PreventBunnyJumping)', () => {
   function takeoffSpeed(overrides: Partial<PlayerController['input']>): number {
     const player = new PlayerController(makeWorld(), makeSettings({ autobhop: false, perf: { enabled: false, maxAirSpeed: 390 } }), vec3(0, 0, 0));
@@ -260,13 +266,13 @@ describe('bhopSpeedClamp reference speed (CCSGameMovement::PreventBunnyJumping)'
     return player.horizontalSpeed;
   }
 
-  it('clamps to 1.1 x run speed (275), not to the duck/walk-cropped speed', () => {
+  it('clamps to 1.1 x the 260 player max speed (286), not to the duck/walk-cropped speed', () => {
     const standing = takeoffSpeed({});
     const crouched = takeoffSpeed({ duck: true });
     const walking = takeoffSpeed({ walk: true });
-    expect(standing).toBeCloseTo(275, 0);
-    expect(crouched).toBeCloseTo(275, 0);
-    expect(walking).toBeCloseTo(275, 0);
+    expect(standing).toBeCloseTo(286, 0);
+    expect(crouched).toBeCloseTo(286, 0);
+    expect(walking).toBeCloseTo(286, 0);
   });
 });
 

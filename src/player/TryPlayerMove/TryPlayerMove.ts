@@ -12,6 +12,7 @@ import { clipVelocity } from '../../physics/ClipVelocity/ClipVelocity.js';
 import { OVERBOUNCE } from '../../physics/ClipVelocity/ClipVelocity.config.js';
 import { createTraceResult } from '../../physics/Collision/Collision.js';
 import type { TraceResult } from '../../physics/Collision/Collision.types.js';
+import { WATER_LEVEL } from '../CheckWater/CheckWater.config.js';
 import type { MovementContext } from '../MovementContext.js';
 import {
   EFFECTIVELY_VERTICAL_NORMAL_Y,
@@ -83,9 +84,12 @@ export function tryPlayerMove(ctx: MovementContext, dt: number): void {
   let allFraction = 0;
   copy(originalVel, ctx.velocity);
   copy(primalVel, ctx.velocity);
-  const airborne = !ctx.onGround && ctx.onLadder === null;
+  const airborne = !ctx.onGround && !ctx.onLadder;
+  // The seam lift is this library's own aid for surf ramps. Swimmers and
+  // water jumps get Source's plain sweep.
+  const tracksRamp = airborne && ctx.waterLevel < WATER_LEVEL.Waist && ctx.waterJumpTime === 0;
   // ctx.surfing still holds last tick's contact here.
-  const remembered = airborne && ctx.surfing ? lastRamp.get(ctx) : undefined;
+  const remembered = tracksRamp && ctx.surfing ? lastRamp.get(ctx) : undefined;
   let haveRamp = remembered !== undefined;
   if (remembered !== undefined) copy(rampNormal, remembered);
   ctx.surfing = false;
@@ -107,6 +111,13 @@ export function tryPlayerMove(ctx: MovementContext, dt: number): void {
       return;
     }
     if (tr.fraction > 0) {
+      // Source re-tests the end of a completed sweep with a hull that does
+      // not move ("a swept box [can] successfully trace when the end
+      // position is stuck") and refuses the move if it is in solid.
+      if (tr.fraction === 1 && !ctx.world.isPositionFree(tr.endPos, ctx.mins, ctx.maxs)) {
+        set(ctx.velocity, 0, 0, 0);
+        break;
+      }
       copy(ctx.origin, tr.endPos);
       copy(originalVel, ctx.velocity);
       planeCount = 0;
@@ -129,13 +140,13 @@ export function tryPlayerMove(ctx: MovementContext, dt: number): void {
     if (Math.abs(plane.y) < EFFECTIVELY_VERTICAL_NORMAL_Y) plane.y = 0;
     if (isSurfNormal(n)) {
       ctx.surfing = true;
-      if (airborne) {
+      if (tracksRamp) {
         copy(rampNormal, n);
         haveRamp = true;
       }
     }
 
-    if (planeCount === 1 && !ctx.onGround && ctx.onLadder === null) {
+    if (planeCount === 1 && !ctx.onGround && !ctx.onLadder) {
       // First impact of an airborne walker: clip the velocity against this
       // one plane and carry on. No multi-plane search and no "stopped dead"
       // test here — exactly like Source, which only reflects off the first

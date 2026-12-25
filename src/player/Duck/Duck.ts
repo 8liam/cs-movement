@@ -8,6 +8,9 @@
 // CCSGameMovement::Duck / FinishDuck / FinishUnDuck / CanUnduck
 
 import { set, vec3 } from '../../math/vec3.js';
+import { categorizePosition } from '../CategorizePosition/CategorizePosition.js';
+import { WATER_LEVEL } from '../CheckWater/CheckWater.config.js';
+import { cropMaxSpeedForDuck } from '../CurrentMaxSpeed/CurrentMaxSpeed.js';
 import type { MovementContext } from '../MovementContext.js';
 import {
   AIR_DUCK_ORIGIN_SHIFT,
@@ -34,7 +37,7 @@ export const DUCK_MAXS = vec3(HULL_HALF_WIDTH, HULL_DUCK_HEIGHT, HULL_HALF_WIDTH
 
 /** Airborne = no ground and not gripping a ladder (the only states where duck moves the feet). */
 function isAirborne(ctx: MovementContext): boolean {
-  return !ctx.onGround && ctx.onLadder === null;
+  return !ctx.onGround && !ctx.onLadder;
 }
 
 /** FixPlayerCrouchStuck(upward): if the new hull is embedded, nudge up 1u at a time (max 36) until free. */
@@ -50,11 +53,12 @@ function fixCrouchStuck(ctx: MovementContext): void {
 
 /**
  * CanUnduck: the standing hull must fit. On the ground that is the current
- * position; in the air the unduck also drops the feet by 9, so the standing
- * hull has to sweep clear over that whole path.
+ * position; off it the standing hull has to sweep clear over the 9 units an
+ * airborne unduck drops the feet. A ladder counts as off the ground here,
+ * although FinishUnDuck then leaves the feet of a climber where they are.
  */
 function canUnduck(ctx: MovementContext): boolean {
-  if (!isAirborne(ctx)) return ctx.world.isPositionFree(ctx.origin, STAND_MINS, STAND_MAXS);
+  if (ctx.onGround) return ctx.world.isPositionFree(ctx.origin, STAND_MINS, STAND_MAXS);
   set(ctx.tmpA, ctx.origin.x, ctx.origin.y - AIR_DUCK_ORIGIN_SHIFT, ctx.origin.z);
   const tr = ctx.world.trace(ctx.origin, ctx.tmpA, STAND_MINS, STAND_MAXS, ctx.traceResult);
   return !tr.startSolid && tr.fraction === 1;
@@ -75,14 +79,18 @@ function duckingEnabled(ctx: MovementContext): boolean {
 }
 
 function finishDuck(ctx: MovementContext): void {
-  // In the air the feet come up by half the hull-height delta.
-  if (isAirborne(ctx)) ctx.origin.y += AIR_DUCK_ORIGIN_SHIFT;
+  // In the air the feet come up by half the hull-height delta. Not while at
+  // least waist-deep in water (March 2019 CS:GO source, FinishDuck): a
+  // swimmer ducks from the head down. FinishUnDuck has no such exception.
+  if (isAirborne(ctx) && ctx.waterLevel < WATER_LEVEL.Waist) ctx.origin.y += AIR_DUCK_ORIGIN_SHIFT;
   ctx.ducked = true;
   ctx.ducking = false;
   ctx.duckFlag = true;
   ctx.duckFrac = 1;
   ctx.lastDuckTime = ctx.time;
   fixCrouchStuck(ctx);
+  // "Recategorize position since ducking can change origin."
+  categorizePosition(ctx);
 }
 
 function finishUnduck(ctx: MovementContext): void {
@@ -91,6 +99,21 @@ function finishUnduck(ctx: MovementContext): void {
   ctx.ducking = false;
   ctx.duckFlag = false;
   ctx.duckFrac = 0;
+  // "Recategorize position since ducking can change origin." An airborne
+  // unduck that drops the feet to within 2 units of the floor lands here.
+  categorizePosition(ctx);
+}
+
+/**
+ * The duck part of CheckParameters: every raw press or release of the key
+ * costs duck speed, and the key is then ignored while ducking is disabled.
+ * Runs at the very start of the tick, before the max speed is chosen.
+ */
+export function filterDuckKey(ctx: MovementContext): void {
+  const raw = ctx.input.duck;
+  if (raw !== ctx.rawDuckPrev) ctx.duckSpeed = Math.max(0, ctx.duckSpeed - DUCK_SPAM_PENALTY);
+  ctx.rawDuckPrev = raw;
+  ctx.duckHeld = raw && duckingEnabled(ctx);
 }
 
 /**
@@ -100,15 +123,14 @@ function finishUnduck(ctx: MovementContext): void {
  * ramps back at `max(1.5, duckSpeed)` and the standing hull returns as soon as
  * it is allowed to start. The max-speed crop follows the amount (see
  * CurrentMaxSpeed). Mashing the key burns `duckSpeed`, which recovers over
- * time and gates the key off entirely when depleted.
+ * time and gates the key off entirely when depleted. The last step crops
+ * this tick's max speed by the duck amount (HandleDuckingSpeedCrop).
  */
 export function updateDuck(ctx: MovementContext, dt: number): void {
-  // CheckParameters: spam penalty on every raw press/release, then the filter.
-  const raw = ctx.input.duck;
-  if (raw !== ctx.rawDuckPrev) ctx.duckSpeed = Math.max(0, ctx.duckSpeed - DUCK_SPAM_PENALTY);
-  ctx.rawDuckPrev = raw;
-  const held = raw && duckingEnabled(ctx);
-  ctx.duckHeld = held;
+  const held = ctx.duckHeld;
+  // "Finish ducking immediately if duck time is over or not on ground": the
+  // ground as Duck() found it, whatever a recategorize inside does to it.
+  const touchingGround = ctx.onGround;
 
   ctx.duckSpeed = approach(DUCK_SPEED_IDEAL, ctx.duckSpeed, dt * DUCK_SPEED_RECOVERY);
   if (ctx.duckSpeed >= DUCK_SPEED_IDEAL) {
@@ -128,14 +150,14 @@ export function updateDuck(ctx: MovementContext, dt: number): void {
 
   if (held && ctx.ducking) {
     ctx.duckFrac = approach(1, ctx.duckFrac, dt * ctx.duckSpeed * DUCK_IN_SPEED_FACTOR);
-    if (ctx.duckFrac >= 1 || !ctx.onGround) finishDuck(ctx);
+    if (ctx.duckFrac >= 1 || !touchingGround) finishDuck(ctx);
   }
 
   if (!held && ctx.ducking) {
     if (canUnduck(ctx)) {
       ctx.duckFrac = approach(0, ctx.duckFrac, dt * Math.max(UNDUCK_SPEED_MIN, ctx.duckSpeed));
       ctx.ducked = false;
-      if (ctx.duckFrac <= 0 || !ctx.onGround) finishUnduck(ctx);
+      if (ctx.duckFrac <= 0 || !touchingGround) finishUnduck(ctx);
       if (ctx.duckFrac <= UNDUCK_FLAG_AMOUNT) ctx.duckFlag = false;
     } else {
       // Something overhead: snap back to fully ducked and retry later.
@@ -145,4 +167,6 @@ export function updateDuck(ctx: MovementContext, dt: number): void {
       ctx.duckFlag = true;
     }
   }
+
+  cropMaxSpeedForDuck(ctx);
 }

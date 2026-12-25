@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { vec3 } from '../../math/vec3';
 import { brushFromAABB, brushFromOrientedBox, traceBox } from '../Collision/Collision';
+import { CONTENTS_LADDER, CONTENTS_SOLID, CONTENTS_WATER, DIST_EPSILON } from '../Collision/Collision.config';
 import { GRID_MIN_BRUSHES } from '../SpatialGrid/SpatialGrid.config';
 import { World } from './World';
 
@@ -96,5 +97,95 @@ describe('World spatial index', () => {
     const world = scatteredWorld(100, 1);
     const out = world.trace(vec3(0, 50, 0), vec3(0, -50, 0), MINS, MAXS);
     expect(world.trace(vec3(0, 50, 0), vec3(0, -50, 0), MINS, MAXS, out)).toBe(out);
+  });
+});
+
+describe('World.isPositionFree', () => {
+  const world = new World();
+  world.solids.push(brushFromAABB(vec3(32, 0, -100), vec3(64, 128, 100)));
+
+  it('a hull touching a brush is not free; DIST_EPSILON away it is', () => {
+    expect(world.isPositionFree(vec3(16, 10, 0), MINS, MAXS)).toBe(false);
+    expect(world.isPositionFree(vec3(16 - DIST_EPSILON, 10, 0), MINS, MAXS)).toBe(true);
+    expect(world.isPositionFree(vec3(30, 10, 0), MINS, MAXS)).toBe(false);
+  });
+});
+
+describe('World ladders', () => {
+  function ladderWorld(): World {
+    const world = new World();
+    world.solids.push(brushFromAABB(vec3(-500, -64, -500), vec3(500, 0, 500)));
+    world.ladders.push(brushFromAABB(vec3(96, 0, -24), vec3(100, 200, 24)));
+    return world;
+  }
+
+  it('are solid, and a trace that hits one says so in its contents', () => {
+    const tr = ladderWorld().trace(vec3(0, 10, 0), vec3(200, 10, 0), MINS, MAXS);
+    expect(tr.endPos.x).toBe(96 - 16 - DIST_EPSILON);
+    expect(tr.normal).toEqual(vec3(-1, 0, 0));
+    expect(tr.contents & CONTENTS_LADDER).not.toBe(0);
+    expect(tr.contents & CONTENTS_SOLID).not.toBe(0);
+  });
+
+  it('a trace that hits a plain solid has no ladder bit', () => {
+    const tr = ladderWorld().trace(vec3(0, 50, 0), vec3(0, -50, 0), MINS, MAXS);
+    expect(tr.fraction).toBeLessThan(1);
+    expect(tr.contents).toBe(CONTENTS_SOLID);
+  });
+
+  it('block a position like any solid', () => {
+    expect(ladderWorld().isPositionFree(vec3(98, 10, 0), MINS, MAXS)).toBe(false);
+  });
+
+  it('win a tie with a solid at the same distance (ladders are clipped first)', () => {
+    const world = ladderWorld();
+    world.solids.push(brushFromAABB(vec3(96, 0, -200), vec3(160, 200, 200))); // a wall flush with the ladder face
+    const tr = world.trace(vec3(0, 10, 0), vec3(200, 10, 0), MINS, MAXS);
+    expect(tr.contents & CONTENTS_LADDER).not.toBe(0);
+  });
+});
+
+describe('World.pointContents', () => {
+  const world = new World();
+  world.solids.push(brushFromAABB(vec3(-500, -64, -500), vec3(500, 0, 500)));
+  world.ladders.push(brushFromAABB(vec3(96, 0, -24), vec3(100, 200, 24)));
+  world.water.push(brushFromAABB(vec3(-500, -64, 200), vec3(500, 40, 500)));
+
+  it('is 0 in open air', () => {
+    expect(world.pointContents(vec3(0, 10, 0))).toBe(0);
+  });
+
+  it('is exactly CONTENTS_SOLID inside a plain solid, and not on its top face', () => {
+    expect(world.pointContents(vec3(0, -1, 0))).toBe(CONTENTS_SOLID);
+    expect(world.pointContents(vec3(0, 0, 0))).toBe(0);
+  });
+
+  it('carries the ladder bit inside a ladder brush', () => {
+    const contents = world.pointContents(vec3(98, 10, 0));
+    expect(contents & CONTENTS_LADDER).not.toBe(0);
+    expect(contents).not.toBe(CONTENTS_SOLID);
+  });
+
+  it('has the water bit in water', () => {
+    expect(world.pointContents(vec3(0, 10, 300))).toBe(CONTENTS_WATER);
+  });
+
+  it('is CONTENTS_SOLID alone inside a solid, whatever overlaps it there', () => {
+    // The water volume reaches down into the floor brush.
+    expect(world.pointContents(vec3(0, -1, 300))).toBe(CONTENTS_SOLID);
+    const sunk = new World();
+    sunk.solids.push(brushFromAABB(vec3(-500, -64, -500), vec3(500, 0, 500)));
+    sunk.ladders.push(brushFromAABB(vec3(96, -32, -24), vec3(100, 200, 24))); // foot sunk into the floor
+    expect(sunk.pointContents(vec3(98, -1, 0))).toBe(CONTENTS_SOLID);
+    expect(sunk.pointContents(vec3(98, 1, 0))).toBe(CONTENTS_SOLID | CONTENTS_LADDER);
+  });
+
+  it('gives the same answers in a world big enough for the spatial index', () => {
+    const big = new World();
+    for (let i = 0; i < 200; i++) big.solids.push(brushFromAABB(vec3(i * 100, 0, 0), vec3(i * 100 + 50, 50, 50)));
+    big.water.push(brushFromAABB(vec3(0, 0, 0), vec3(20000, 30, 50)));
+    expect(big.pointContents(vec3(15725, 10, 25))).toBe(CONTENTS_SOLID);
+    expect(big.pointContents(vec3(15775, 10, 25))).toBe(CONTENTS_WATER);
+    expect(big.pointContents(vec3(15775, 40, 25))).toBe(0);
   });
 });

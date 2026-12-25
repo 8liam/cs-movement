@@ -17,15 +17,16 @@ export interface Brush {
   max: Vec3;
 }
 
-export interface LadderVolume extends Brush {
-  /** Direction the climbable face points (away from the wall, horizontal). */
-  facing: Vec3;
-}
-
 export interface TraceResult {
   fraction: number; // 0..1 of the move completed
   endPos: Vec3;
-  normal: Vec3 | null; // plane hit, null if fraction === 1
+  /**
+   * Plane hit. Null until a brush is hit; read it only when fraction < 1.
+   * It is the brush's own normal, or one shared by every box hit: copy it, do not write to it.
+   */
+  normal: Readonly<Vec3> | null;
   startSolid: boolean;
   allSolid: boolean;
+  /** Contents of the brush that last wrote to the trace (a hit, or a start in solid); 0 if none did. */
+  contents: number;
 }

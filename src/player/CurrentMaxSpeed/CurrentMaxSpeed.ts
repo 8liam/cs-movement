@@ -14,7 +14,7 @@ import { WALK_CAP_LEEWAY } from './CurrentMaxSpeed.config.js';
 
 /** IN_DUCK || m_bDucking || FL_DUCKING: any duck-related state, including transitions. */
 export function isDuckingState(ctx: MovementContext): boolean {
-  return ctx.duckHeld || ctx.ducking || ctx.duckFlag || ctx.ducked;
+  return ctx.duckHeld || ctx.ducking || ctx.duckFlag;
 }
 
 /** The walk key is ignored while ducking. */
@@ -33,17 +33,26 @@ export function duckSpeedModifier(ctx: MovementContext): number {
   return full * ctx.duckFrac + 1 - ctx.duckFrac;
 }
 
-export function currentMaxSpeed(ctx: MovementContext): number {
-  let speed: number;
+/**
+ * CheckParameters: the max speed a command starts with. It must run before
+ * the stamina recovery and before the duck update, because CS:GO judges the
+ * walk key on the velocity and duck state the command arrives with and the
+ * fatigue on the stamina it arrives with. The walk cap only applies once the
+ * player has slowed to within 25 u/s of walk speed ("let the player
+ * decelerate"). The duck crop comes later (see cropMaxSpeedForDuck).
+ */
+export function commandMaxSpeed(ctx: MovementContext): number {
+  let speed = ctx.settings.runSpeed;
   if (isWalkKeyActive(ctx) && length(ctx.velocity) < ctx.settings.walkSpeed + WALK_CAP_LEEWAY) {
     speed = ctx.settings.walkSpeed;
-  } else speed = ctx.settings.runSpeed;
-  speed *= duckSpeedModifier(ctx);
-
-  if (ctx.settings.stamina.enabled) {
-    speed *= staminaSpeedMultiplier(ctx.stamina);
   }
+  if (ctx.settings.stamina.enabled) speed *= staminaSpeedMultiplier(ctx.stamina);
   return speed;
+}
+
+/** HandleDuckingSpeedCrop, the last statement of Duck(): crop this tick's max speed by the duck amount. */
+export function cropMaxSpeedForDuck(ctx: MovementContext): void {
+  ctx.maxSpeed *= duckSpeedModifier(ctx);
 }
 
 const modifiers: AccelerateModifiers = { speedFactor: 1, walking: false };
