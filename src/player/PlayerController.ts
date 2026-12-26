@@ -2,10 +2,10 @@
  * @license
  * @unsurf/cs-movement — Counter-Strike style movement physics
  * Copyright 2026 unsurf
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: LicenseRef-See-NOTICE
  */
 // Per-tick player simulation following Source's CGameMovement pipeline
-// (cstrike15_src@f82112a): duck -> ladder -> CheckWater -> StartGravity ->
+// (see NOTICE): duck -> ladder -> CheckWater -> StartGravity ->
 // CheckJumpButton -> Friction/Accelerate (ground) or AirAccelerate (air/surf)
 // + TryPlayerMove -> CategorizePosition -> FinishGravity. At least waist-deep
 // in water the middle is CheckWaterJump -> CheckJumpButton -> WaterMove with

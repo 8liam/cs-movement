@@ -2,11 +2,8 @@
  * @license
  * @unsurf/cs-movement — Counter-Strike style movement physics
  * Copyright 2026 unsurf
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: LicenseRef-See-NOTICE
  */
-// Provenance (cstrike15_src@f82112a, game/shared/cstrike15/cs_gamemovement.cpp):
-// CCSGameMovement::Duck / FinishDuck / FinishUnDuck / CanUnduck
-
 import { set, vec3 } from '../../math/vec3.js';
 import { categorizePosition } from '../CategorizePosition/CategorizePosition.js';
 import { WATER_LEVEL } from '../CheckWater/CheckWater.config.js';

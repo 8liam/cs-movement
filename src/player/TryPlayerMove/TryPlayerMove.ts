@@ -2,10 +2,8 @@
  * @license
  * @unsurf/cs-movement — Counter-Strike style movement physics
  * Copyright 2026 unsurf
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: LicenseRef-See-NOTICE
  */
-// Provenance (cstrike15_src@f82112a, game/shared/gamemovement.cpp): CGameMovement::TryPlayerMove
-
 import { copy, cross, dot, lengthSq, normalize, scale, addScaled, set, vec3, type Vec3 } from '../../math/vec3.js';
 import { STANDABLE_NORMAL } from '../../constants.js';
 import { clipVelocity } from '../../physics/ClipVelocity/ClipVelocity.js';

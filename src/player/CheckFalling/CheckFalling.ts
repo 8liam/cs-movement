@@ -2,11 +2,8 @@
  * @license
  * @unsurf/cs-movement — Counter-Strike style movement physics
  * Copyright 2026 unsurf
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: LicenseRef-See-NOTICE
  */
-// Provenance (cstrike15_src@f82112a, game/shared/gamemovement.cpp and
-// cs_gamemovement.cpp): CGameMovement::CheckFalling + CCSGameMovement::OnLand.
-
 import { addStamina } from '../../physics/Stamina/Stamina.js';
 import type { MovementContext } from '../MovementContext.js';
 import { LAND_PUNCH_MAX, LAND_PUNCH_MIN_FALL_SPEED, LAND_PUNCH_PER_FALL_SPEED } from './CheckFalling.config.js';

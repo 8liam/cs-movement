@@ -2,10 +2,8 @@
  * @license
  * @unsurf/cs-movement — Counter-Strike style movement physics
  * Copyright 2026 unsurf
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: LicenseRef-See-NOTICE
  */
-// Provenance (cstrike15_src@f82112a, game/shared/cstrike15/cs_gamemovement.cpp): CCSGameMovement::Accelerate
-
 import type { Vec3 } from '../../math/vec3.js';
 import { ACCEL_REFERENCE_SPEED, WALK_ACCEL_FADE_RANGE } from './Accelerate.config.js';
 import type { AccelerateModifiers } from './Accelerate.types.js';

@@ -2,10 +2,8 @@
  * @license
  * @unsurf/cs-movement — Counter-Strike style movement physics
  * Copyright 2026 unsurf
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: LicenseRef-See-NOTICE
  */
-// Provenance (cstrike15_src@f82112a, game/shared/gamemovement.cpp; unchanged in
-// the March 2019 CS:GO source for sv_water_swim_mode 0): CGameMovement::WaterMove.
 // The move keys arrive the way CheckParameters and HandleDuckingSpeedCrop leave
 // them: a (forward, side) vector whose length is the current max speed.
 

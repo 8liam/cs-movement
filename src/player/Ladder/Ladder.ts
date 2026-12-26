@@ -2,13 +2,8 @@
  * @license
  * @unsurf/cs-movement — Counter-Strike style movement physics
  * Copyright 2026 unsurf
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: LicenseRef-See-NOTICE
  */
-// Provenance (cstrike15_src, March 2019, game/shared/gamemovement.cpp and
-// cstrike15/cs_gamemovement.cpp): CGameMovement::LadderMove, FullLadderMove,
-// OnStartMoveTypeLadder and CCSGameMovement::OnLadder, LadderDistance,
-// ClimbSpeed.
-
 import { addScaled, copy, cross, dot, normalize, scale, set, vec3 } from '../../math/vec3.js';
 import { CONTENTS_LADDER, CONTENTS_SOLID, UP_NORMAL_Y } from '../../physics/Collision/Collision.config.js';
 import type { TraceResult } from '../../physics/Collision/Collision.types.js';
