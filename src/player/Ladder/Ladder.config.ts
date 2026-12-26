@@ -8,7 +8,7 @@ export const LADDER_SPEED = 200; // MAX_CLIMB_SPEED: base climb speed per input 
 export const LADDER_JUMP_OFF_SPEED = 270; // push away from ladder on jump
 /** ClimbSpeed(): holding duck or walk climbs at this fraction (CS_PLAYER_SPEED_CLIMB_MODIFIER). */
 export const LADDER_SLOW_CLIMB_MODIFIER = 0.34;
-/** sv_ladder_scale_speed: final scale on every climb velocity. */
+/** sv_ladder_scale_speed: final scale on every climb velocity. Default of settings.ladderScaleSpeed. */
 export const LADDER_SCALE_SPEED = 0.78;
 /** sv_ladder_dampen: lateral drift is cut to this fraction when moving off the ladder face at a steep angle. */
 export const LADDER_DAMPEN = 0.2;

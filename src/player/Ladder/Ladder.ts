@@ -198,7 +198,7 @@ export function ladderMove(ctx: MovementContext): boolean {
   }
 
   addScaled(ctx.velocity, lateral, climbDir, -normalVel);
-  scale(ctx.velocity, ctx.velocity, LADDER_SCALE_SPEED);
+  scale(ctx.velocity, ctx.velocity, ctx.settings.ladderScaleSpeed ?? LADDER_SCALE_SPEED);
 
   // "On ground moving away from the ladder": shove off it.
   if (onFloor && normalVel > 0) addScaled(ctx.velocity, ctx.velocity, n, LADDER_SPEED);
