@@ -21,6 +21,7 @@ import {
   LADDER_SLOW_CLIMB_MODIFIER,
   LADDER_SPEED,
 } from './Ladder.config';
+import { ladderMove } from './Ladder';
 import { JUMP_VELOCITY } from '../Jump/Jump.config';
 import { DEFAULT_SETTINGS } from '../../settings/Settings';
 import type { Settings } from '../../settings/Settings';
@@ -245,6 +246,98 @@ describe('climbing', () => {
   });
 });
 
+describe('settings.ladderScaleSpeed', () => {
+  const UNSCALED = 1;
+
+  function withScale(ladderScaleSpeed: number): Settings {
+    return { ...makeSettings(), ladderScaleSpeed };
+  }
+
+  /** Settings saved or built before the field existed. */
+  function withoutScale(): Settings {
+    const settings = makeSettings();
+    delete settings.ladderScaleSpeed;
+    return settings;
+  }
+
+  it('defaults to 0.78, and an absent value climbs exactly the same', () => {
+    expect(LADDER_SCALE_SPEED).toBe(0.78);
+    expect(DEFAULT_SETTINGS.ladderScaleSpeed).toBe(LADDER_SCALE_SPEED);
+    const byDefault = climber(100);
+    const absent = climber(100, withoutScale());
+    expect(byDefault.velocity.y).toBe(LADDER_SPEED * 0.78);
+    for (let i = 0; i < 128; i++) {
+      for (const player of [byDefault, absent]) {
+        player.pitch = i / 4;
+        player.input.right = i % 3 === 0;
+        player.input.walk = i % 5 === 0;
+        player.tick(DT);
+      }
+      expect(absent.velocity).toEqual(byDefault.velocity);
+      expect(absent.origin).toEqual(byDefault.origin);
+    }
+  });
+
+  it.each([64, 128])('at 1 climbs straight up at 200 u/s at %i ticks', (tickRate) => {
+    const player = nearLadder(5, withScale(UNSCALED));
+    player.input.forward = true;
+    for (let i = 0; i < tickRate; i++) {
+      player.tick(1 / tickRate);
+      expect(player.velocity.y).toBeCloseTo(200, 9);
+    }
+    expect(player.origin.y - 5).toBeCloseTo(200, 6);
+  });
+
+  it('is read live', () => {
+    const settings = makeSettings();
+    const player = climber(100, settings);
+    settings.ladderScaleSpeed = UNSCALED;
+    player.tick(DT);
+    expect(player.velocity.y).toBeCloseTo(LADDER_SPEED, 9);
+  });
+
+  it('follows the cvar limits: above 1 is 1, and 0 or less does not scale', () => {
+    for (const ladderScaleSpeed of [1.5, 0, -1]) {
+      expect(climber(100, withScale(ladderScaleSpeed)).velocity.y).toBe(LADDER_SPEED);
+    }
+  });
+
+  it('scales the slow climb too', () => {
+    for (const key of ['walk', 'duck'] as const) {
+      const player = climber(100, withScale(UNSCALED));
+      player.input[key] = true;
+      player.tick(DT);
+      expect(player.velocity.y).toBeCloseTo(LADDER_SPEED * LADDER_SLOW_CLIMB_MODIFIER, 9);
+    }
+  });
+
+  it('leaves the jump off the ladder alone', () => {
+    const [stock, unscaled] = [makeSettings(), withScale(UNSCALED)].map((settings) => {
+      const player = climber(100, settings);
+      for (let t = 0; t < LADDER_IGNORE_JUMP_TIME; t += DT) player.tick(DT);
+      player.input.jump = true;
+      player.tick(DT);
+      expect(player.onLadder).toBe(false);
+      return player.velocity;
+    });
+    expect(unscaled).toEqual(stock);
+  });
+
+  it('leaves walking and jumping away from ladders alone', () => {
+    const stock = nearLadder(FLOOR_Y);
+    const unscaled = nearLadder(FLOOR_Y, withScale(UNSCALED));
+    for (let i = 0; i < 128; i++) {
+      for (const player of [stock, unscaled]) {
+        player.input.back = true;
+        player.input.jump = i > 32;
+        player.tick(DT);
+      }
+      expect(unscaled.velocity).toEqual(stock.velocity);
+      expect(unscaled.origin).toEqual(stock.origin);
+    }
+  });
+});
+
 describe('jumping off', () => {
   it('pushes away from the face at 270', () => {
     const player = climber(100);
@@ -367,6 +460,14 @@ describe('ladder and the ground', () => {
     // Down the ladder at the climb speed, plus 200 along the face normal.
     expect(player.velocity.x).toBeCloseTo(-LADDER_SPEED, 9);
     expect(player.origin.x).toBeCloseTo(xAtGap(1) - LADDER_SPEED * DT, 9);
+  });
+
+  it('settings.ladderScaleSpeed scales the climb down in that tick, not the shove', () => {
+    const player = atLadderFoot({ ...makeSettings(), ladderScaleSpeed: 0.5 });
+    player.input.back = true;
+    ladderMove(player); // only the ladder step: the floor would stop the climb down
+    expect(player.velocity.x).toBeCloseTo(-LADDER_SPEED, 9);
+    expect(player.velocity.y).toBeCloseTo(-LADDER_SPEED * 0.5, 9);
   });
 
   it('solid a unit under the feet is floor enough for that shove, with no ground', () => {

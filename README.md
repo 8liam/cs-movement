@@ -83,7 +83,7 @@ Ladder brushes go in `world.ladders`. They are solid, like `CONTENTS_LADDER` bru
 
 - A player who holds a movement key grabs a ladder when a hull trace of 2 units along the move direction hits one. The face that was hit gives the climb direction (`player.ladderNormal`). The top face of a brush is never climbable.
 - A climber stays on while a trace of 10 units into that face still hits the ladder. There is no regrip delay.
-- Each key adds 200 u/s before the 0.78 scale, so forward climbs at 156 u/s and forward plus strafe at a diagonal is the fastclimb. Walk or duck climbs at 0.34 of that.
+- Each key adds 200 u/s before the `ladderScaleSpeed` scale (0.78 by default), so forward climbs at 156 u/s and forward plus strafe at a diagonal is the fastclimb. Walk or duck climbs at 0.34 of that.
 - Jump pushes off at 270 u/s along the face normal. It is ignored for 0.2 seconds after a grab, except that a climber with ground under the feet does a normal jump in that time. The cliff-edge catch below starts no such wait.
 - A player who walks off a ledge (not after a jump), holds a movement key, falls slower than 50 u/s and has both horizontal velocity components non-zero is put on a ladder found within 24 units behind them, 6 units down. This is CS:GO's cliff-edge catch.
 
@@ -181,6 +181,7 @@ settings.airAccelerate = 100;   // KZ server default (CS:GO is 12)
 | `noPrestrafe` | `true` | Ground speed ceiling prevents prestrafe carry |
 | `airAccelerate` | `100` | `sv_airaccelerate` — CS:GO default is `12` |
 | `runSpeed` / `walkSpeed` / `crouchSpeed` | `250` / `130` / `85` | Max speeds in units/sec |
+| `ladderScaleSpeed` | `0.78` | `sv_ladder_scale_speed`: scale on the climb velocity. `0.78` climbs straight up at 156 u/s, `1` (KZTimer servers) at 200. As in the engine, more than `1` counts as `1`, and `0` turns the scale off (200 u/s). Optional: absent means `0.78` |
 | `sensitivity` | `1.5` | Mouse sensitivity |
 | `mYaw` | `0.022` | Degrees per mouse count |
 | `viewPunch` | `false` | Landing view-punch offset |

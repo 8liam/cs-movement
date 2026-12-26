@@ -43,6 +43,14 @@ export interface Settings {
   runSpeed: number;
   walkSpeed: number;
   crouchSpeed: number;
+  /**
+   * sv_ladder_scale_speed: scale on the climb velocity. 0.78 climbs straight
+   * up at 156 u/s, 1 at 200. The jump off a ladder and the shove off its foot
+   * are not scaled. As in the engine, a value above 1 counts as 1, and 0 or
+   * less turns the scale off, which also climbs at 200. Absent means
+   * LADDER_SCALE_SPEED, so settings from before 0.6.3 still work.
+   */
+  ladderScaleSpeed?: number;
   showSpeed: boolean;
   showFps: boolean;
   showDebug: boolean;

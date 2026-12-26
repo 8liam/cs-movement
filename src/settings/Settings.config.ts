@@ -5,6 +5,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { CROUCH_SPEED, DEFAULT_TICK_RATE, RUN_SPEED, WALK_SPEED } from '../constants.js';
+import { LADDER_SCALE_SPEED } from '../player/Ladder/Ladder.config.js';
 import { M_YAW } from '../player/MouseInput/MouseInput.config.js';
 import { AIR_ACCELERATE } from '../physics/AirAccelerate/AirAccelerate.config.js';
 import { DEFAULT_STAMINA_SETTINGS } from '../physics/Stamina/Stamina.config.js';
@@ -23,6 +24,7 @@ export const DEFAULT_SETTINGS: Settings = {
   runSpeed: RUN_SPEED,
   walkSpeed: WALK_SPEED,
   crouchSpeed: CROUCH_SPEED,
+  ladderScaleSpeed: LADDER_SCALE_SPEED,
   showSpeed: true,
   showFps: true,
   showDebug: true,
