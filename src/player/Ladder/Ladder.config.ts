@@ -10,6 +10,8 @@ export const LADDER_JUMP_OFF_SPEED = 270; // push away from ladder on jump
 export const LADDER_SLOW_CLIMB_MODIFIER = 0.34;
 /** sv_ladder_scale_speed: final scale on every climb velocity. Default of settings.ladderScaleSpeed. */
 export const LADDER_SCALE_SPEED = 0.78;
+/** Upper bound of the sv_ladder_scale_speed cvar: the engine clamps a higher value to this. */
+export const LADDER_SCALE_SPEED_MAX = 1;
 /** sv_ladder_dampen: lateral drift is cut to this fraction when moving off the ladder face at a steep angle. */
 export const LADDER_DAMPEN = 0.2;
 /** sv_ladder_angle: cosine of the incidence angle below which LADDER_DAMPEN applies. */

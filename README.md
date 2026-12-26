@@ -181,7 +181,7 @@ settings.airAccelerate = 100;   // KZ server default (CS:GO is 12)
 | `noPrestrafe` | `true` | Ground speed ceiling prevents prestrafe carry |
 | `airAccelerate` | `100` | `sv_airaccelerate` — CS:GO default is `12` |
 | `runSpeed` / `walkSpeed` / `crouchSpeed` | `250` / `130` / `85` | Max speeds in units/sec |
-| `ladderScaleSpeed` | `0.78` | `sv_ladder_scale_speed`: scale on the climb velocity. `0.78` climbs straight up at 156 u/s, `1` (KZTimer servers) at 200. Optional: absent means `0.78` |
+| `ladderScaleSpeed` | `0.78` | `sv_ladder_scale_speed`: scale on the climb velocity. `0.78` climbs straight up at 156 u/s, `1` (KZTimer servers) at 200. As in the engine, more than `1` counts as `1`, and `0` turns the scale off (200 u/s). Optional: absent means `0.78` |
 | `sensitivity` | `1.5` | Mouse sensitivity |
 | `mYaw` | `0.022` | Degrees per mouse count |
 | `viewPunch` | `false` | Landing view-punch offset |

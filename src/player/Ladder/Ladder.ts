@@ -23,6 +23,7 @@ import {
   LADDER_IGNORE_JUMP_TIME,
   LADDER_JUMP_OFF_SPEED,
   LADDER_SCALE_SPEED,
+  LADDER_SCALE_SPEED_MAX,
   LADDER_SLOW_CLIMB_MODIFIER,
   LADDER_SPEED,
 } from './Ladder.config.js';
@@ -198,7 +199,9 @@ export function ladderMove(ctx: MovementContext): boolean {
   }
 
   addScaled(ctx.velocity, lateral, climbDir, -normalVel);
-  scale(ctx.velocity, ctx.velocity, ctx.settings.ladderScaleSpeed ?? LADDER_SCALE_SPEED);
+  // Source only scales when the cvar is above 0, so 0 climbs unscaled.
+  const scaleSpeed = Math.min(ctx.settings.ladderScaleSpeed ?? LADDER_SCALE_SPEED, LADDER_SCALE_SPEED_MAX);
+  if (scaleSpeed > 0) scale(ctx.velocity, ctx.velocity, scaleSpeed);
 
   // "On ground moving away from the ladder": shove off it.
   if (onFloor && normalVel > 0) addScaled(ctx.velocity, ctx.velocity, n, LADDER_SPEED);

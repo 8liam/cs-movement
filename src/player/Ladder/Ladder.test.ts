@@ -296,6 +296,12 @@ describe('settings.ladderScaleSpeed', () => {
     expect(player.velocity.y).toBeCloseTo(LADDER_SPEED, 9);
   });
 
+  it('follows the cvar limits: above 1 is 1, and 0 or less does not scale', () => {
+    for (const ladderScaleSpeed of [1.5, 0, -1]) {
+      expect(climber(100, withScale(ladderScaleSpeed)).velocity.y).toBe(LADDER_SPEED);
+    }
+  });
+
   it('scales the slow climb too', () => {
     for (const key of ['walk', 'duck'] as const) {
       const player = climber(100, withScale(UNSCALED));
