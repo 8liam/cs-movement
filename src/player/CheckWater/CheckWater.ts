@@ -2,13 +2,8 @@
  * @license
  * @unsurf/cs-movement — Counter-Strike style movement physics
  * Copyright 2026 unsurf
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: LicenseRef-See-NOTICE
  */
-// Provenance (cstrike15_src@f82112a, game/shared/gamemovement.cpp; unchanged in
-// the March 2019 CS:GO source): CGameMovement::CheckWater /
-// GetWaterCheckPosition / GetWaterContentsForPointCached /
-// ResetGetWaterContentsForPointCache, and SetDuckedEyeOffset for the view offset.
-
 import { simpleSpline } from '../../math/spline.js';
 import { copy, vec3 } from '../../math/vec3.js';
 import type { MovementContext } from '../MovementContext.js';

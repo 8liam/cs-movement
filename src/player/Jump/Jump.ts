@@ -2,7 +2,7 @@
  * @license
  * @unsurf/cs-movement — Counter-Strike style movement physics
  * Copyright 2026 unsurf
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: LicenseRef-See-NOTICE
  */
 import { PLAYER_MAX_SPEED } from '../../constants.js';
 import { length, scale } from '../../math/vec3.js';

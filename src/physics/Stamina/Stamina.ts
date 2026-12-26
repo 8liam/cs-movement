@@ -2,11 +2,8 @@
  * @license
  * @unsurf/cs-movement — Counter-Strike style movement physics
  * Copyright 2026 unsurf
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: LicenseRef-See-NOTICE
  */
-// Provenance (cstrike15_src@f82112a, game/shared/cstrike15/cs_gamemovement.cpp):
-// CCSGameMovement::OnJump / OnLand / ReduceTimers / CheckParameters / CheckJumpButton
-
 import { STAMINA_RANGE } from './Stamina.config.js';
 
 /**

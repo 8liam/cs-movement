@@ -2,11 +2,11 @@
  * @license
  * @unsurf/cs-movement — Counter-Strike style movement physics
  * Copyright 2026 unsurf
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: LicenseRef-See-NOTICE
  */
 
 /**
- * CS:GO's stamina (CCSGameMovement, cstrike15_src@f82112a). `stamina` is a
+ * CS:GO's stamina (CCSGameMovement). `stamina` is a
  * fatigue pool in 0..max units; every real jump adds `jumpCost` per u/s of
  * vertical impulse, every landing adds `landCost` per u/s of fall speed, and
  * it drains at `recoveryRate` units per second. While it is above zero:

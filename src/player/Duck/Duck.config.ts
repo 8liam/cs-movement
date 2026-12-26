@@ -2,7 +2,7 @@
  * @license
  * @unsurf/cs-movement — Counter-Strike style movement physics
  * Copyright 2026 unsurf
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: LicenseRef-See-NOTICE
  */
 export const HULL_HALF_WIDTH = 16; // 32x32 footprint
 export const HULL_STAND_HEIGHT = 72;

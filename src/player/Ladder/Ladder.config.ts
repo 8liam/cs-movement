@@ -2,7 +2,7 @@
  * @license
  * @unsurf/cs-movement — Counter-Strike style movement physics
  * Copyright 2026 unsurf
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: LicenseRef-See-NOTICE
  */
 export const LADDER_SPEED = 200; // MAX_CLIMB_SPEED: base climb speed per input axis
 export const LADDER_JUMP_OFF_SPEED = 270; // push away from ladder on jump

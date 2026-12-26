@@ -2,10 +2,8 @@
  * @license
  * @unsurf/cs-movement — Counter-Strike style movement physics
  * Copyright 2026 unsurf
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: LicenseRef-See-NOTICE
  */
-// Provenance (cstrike15_src@f82112a, game/shared/gamemovement.cpp): CGameMovement::CheckVelocity
-
 import type { Vec3 } from '../../math/vec3.js';
 import { MAX_VELOCITY } from './CheckVelocity.config.js';
 

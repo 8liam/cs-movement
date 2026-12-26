@@ -1,5 +1,26 @@
 @unsurf/cs-movement
-Copyright 2026 unsurf
+Copyright 2026 unsurf, for the original work only.
+https://github.com/unsurf/cs-movement
 
-This product includes software developed by unsurf
-(https://github.com/unsurf/cs-movement).
+Parts of this library are ported from Valve's Counter-Strike: Global Offensive
+source code (cstrike15_src). That code is copyright Valve Corporation. Valve
+has not released it under an open licence and has not given permission for
+this port.
+
+The Apache License 2.0 in LICENSE covers only the original work in this
+library. It does not cover the ported parts, and no licence to them is granted
+here.
+
+These contain ported code:
+
+  src/physics/   Accelerate, AirAccelerate, ClipVelocity, Collision, Friction,
+                 Stamina
+  src/player/    AirMove, CategorizePosition, CheckFalling, CheckVelocity,
+                 CheckWater, CurrentMaxSpeed, Duck, Gravity, Jump, Ladder,
+                 StayOnGround, StepMove, TryPlayerMove, WalkMove, WaterJump,
+                 WaterMove, WishDir, and the tick order in PlayerController
+  src/constants.ts, src/math/spline.ts, src/player/MovementContext.ts (in part)
+
+They follow game/shared/gamemovement.cpp, game/shared/cstrike15/
+cs_gamemovement.cpp, game/shared/movevars_shared.cpp and engine/cmodel.cpp.
+Some of these folders also hold original code. The list may not be complete.

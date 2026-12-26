@@ -244,6 +244,6 @@ Everything is exported from `@unsurf/cs-movement`.
 
 ## License
 
-Apache-2.0. Copyright 2026 unsurf. See [LICENSE](./LICENSE) and [NOTICE](./NOTICE).
+Parts of this library are ported from Valve's CS:GO source code, which Valve has not released under an open licence. Apache-2.0 covers only the original work, not the ported parts, and no licence to those is granted here. [NOTICE](./NOTICE) lists them.
 
-Ship `LICENSE` and `NOTICE` with your distribution. Keep `@license` headers intact. Mark modified files.
+Original work: Copyright 2026 unsurf, [Apache-2.0](./LICENSE). If you redistribute it, ship `LICENSE` and `NOTICE`, keep the `@license` headers, and mark modified files.

@@ -2,7 +2,7 @@
  * @license
  * @unsurf/cs-movement — Counter-Strike style movement physics
  * Copyright 2026 unsurf
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: LicenseRef-See-NOTICE
  */
 export const STAY_ON_GROUND_LIFT = 2; // trace up this far first, to start from a known-safe spot
 export const COORD_RESOLUTION = 1 / 32; // network coordinate quantum (coordsize.h, COORD_FRACTIONAL_BITS 5)
