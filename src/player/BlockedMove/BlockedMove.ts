@@ -17,11 +17,10 @@ import type { MovementContext } from '../MovementContext.js';
  */
 export function detectBlockedMove(ctx: MovementContext): void {
   const speed = Math.sqrt(lengthSq(ctx.velocity));
-  const moved = Math.hypot(
-    ctx.origin.x - ctx.prevPos.x,
-    ctx.origin.y - ctx.prevPos.y,
-    ctx.origin.z - ctx.prevPos.z,
-  );
+  const dx = ctx.origin.x - ctx.prevPos.x;
+  const dy = ctx.origin.y - ctx.prevPos.y;
+  const dz = ctx.origin.z - ctx.prevPos.z;
+  const moved = Math.sqrt(dx * dx + dy * dy + dz * dz);
   // "Blocked" means truly pinned: real slides move ~speed*dt (a unit or
   // more per tick); the freeze state moves nothing at all.
   if (!ctx.onGround && speed > 150 && moved < 0.05) {

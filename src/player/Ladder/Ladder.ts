@@ -4,6 +4,7 @@
  * Copyright 2026 unsurf
  * SPDX-License-Identifier: LicenseRef-See-NOTICE
  */
+import { cos, sin } from '../../math/elementary.js';
 import { addScaled, copy, cross, dot, normalize, scale, set, vec3 } from '../../math/vec3.js';
 import { CONTENTS_LADDER, CONTENTS_SOLID, UP_NORMAL_Y } from '../../physics/Collision/Collision.config.js';
 import type { TraceResult } from '../../physics/Collision/Collision.types.js';
@@ -57,9 +58,9 @@ function climbSpeed(ctx: MovementContext): number {
 function viewVectors(ctx: MovementContext): void {
   const yawRad = ctx.yaw * DEG2RAD;
   const pitchRad = ctx.pitch * DEG2RAD;
-  const cp = Math.cos(pitchRad);
-  set(forward, -Math.sin(yawRad) * cp, Math.sin(pitchRad), -Math.cos(yawRad) * cp);
-  set(right, Math.cos(yawRad), 0, -Math.sin(yawRad));
+  const cp = cos(pitchRad);
+  set(forward, -sin(yawRad) * cp, sin(pitchRad), -cos(yawRad) * cp);
+  set(right, cos(yawRad), 0, -sin(yawRad));
 }
 
 /**

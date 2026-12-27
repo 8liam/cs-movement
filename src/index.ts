@@ -11,6 +11,7 @@
 // loadSettings/saveSettings — call those from a DOM environment or not at all.
 
 export * from './math/vec3.js';
+export * from './math/elementary.js';
 export * from './constants.js';
 
 export * from './physics/Friction/Friction.js';
