@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: LicenseRef-See-NOTICE
  */
 import { PLAYER_MAX_SPEED } from '../../constants.js';
-import { length, scale } from '../../math/vec3.js';
+import { length, length2D, scale } from '../../math/vec3.js';
 import { finishGravity } from '../Gravity/Gravity.js';
 import { addStamina, staminaJumpMultiplier } from '../../physics/Stamina/Stamina.js';
 import { WATER_LEVEL } from '../CheckWater/CheckWater.config.js';
@@ -49,6 +49,15 @@ export function checkJump(ctx: MovementContext, dt: number): void {
     const speed = length(ctx.velocity);
     if (speed > maxScaled) {
       scale(ctx.velocity, ctx.velocity, maxScaled / speed);
+    }
+  }
+
+  const { maxJumpSpeed } = ctx.settings;
+  if (maxJumpSpeed !== undefined) {
+    const speed = length2D(ctx.velocity);
+    if (speed > maxJumpSpeed) {
+      ctx.velocity.x *= maxJumpSpeed / speed;
+      ctx.velocity.z *= maxJumpSpeed / speed;
     }
   }
 

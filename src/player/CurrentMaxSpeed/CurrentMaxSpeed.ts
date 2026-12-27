@@ -40,7 +40,7 @@ export function duckSpeedModifier(ctx: MovementContext): number {
  * decelerate"). The duck crop comes later (see cropMaxSpeedForDuck).
  */
 export function commandMaxSpeed(ctx: MovementContext): number {
-  let speed = ctx.settings.runSpeed;
+  let speed = ctx.settings.runSpeed * ctx.kztPrestrafe.active;
   if (isWalkKeyActive(ctx) && length(ctx.velocity) < ctx.settings.walkSpeed + WALK_CAP_LEEWAY) {
     speed = ctx.settings.walkSpeed;
   }

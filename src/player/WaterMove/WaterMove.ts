@@ -74,7 +74,7 @@ export function waterMove(ctx: MovementContext, dt: number): void {
   const speed = length(velocity);
   let newSpeed = 0;
   if (speed !== 0) {
-    newSpeed = speed - dt * speed * FRICTION * ctx.surfaceFriction;
+    newSpeed = speed - dt * speed * (ctx.settings.friction ?? FRICTION) * ctx.surfaceFriction;
     if (newSpeed < WATER_MIN_SPEED) newSpeed = 0;
     scale(velocity, velocity, newSpeed / speed);
   }
@@ -84,7 +84,7 @@ export function waterMove(ctx: MovementContext, dt: number): void {
   if (wishSpeed >= WATER_MIN_SPEED) {
     const addSpeed = wishSpeed - newSpeed;
     if (addSpeed > 0) {
-      const accelSpeed = Math.min(ACCELERATE * wishSpeed * dt * ctx.surfaceFriction, addSpeed);
+      const accelSpeed = Math.min((ctx.settings.accelerate ?? ACCELERATE) * wishSpeed * dt * ctx.surfaceFriction, addSpeed);
       const perUnitWish = accelSpeed / wishLength;
       velocity.x += wishX * perUnitWish;
       velocity.y += wishY * perUnitWish;

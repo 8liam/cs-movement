@@ -42,6 +42,7 @@ import { forgetRamp, tryPlayerMove } from './TryPlayerMove/TryPlayerMove.js';
 import { checkWaterJump, waterJump } from './WaterJump/WaterJump.js';
 import { waterMove } from './WaterMove/WaterMove.js';
 import { START_OF_TICK_LIFTOFF_VELOCITY } from './CategorizePosition/CategorizePosition.config.js';
+import { createKztPrestrafe, dropKztBoost, resetKztPrestrafe, updateKztPrestrafe } from './KztPrestrafe/KztPrestrafe.js';
 import { checkStuck } from './StuckCheck/StuckCheck.js';
 import { detectBlockedMove } from './BlockedMove/BlockedMove.js';
 import { createMouseInputHandlers } from './MouseInput/MouseInput.js';
@@ -79,6 +80,8 @@ export class PlayerController implements MovementContext {
   fullDuckZ = 0;
   /** Max speed for the current tick (walk key, stamina and duck applied). */
   maxSpeed: number;
+  /** Only does something while settings.kztPrestrafe is on. */
+  readonly kztPrestrafe = createKztPrestrafe();
   time = 0;
   onLadder = false;
   readonly ladderNormal = vec3();
@@ -297,6 +300,7 @@ export class PlayerController implements MovementContext {
     this.duckFrac = 0;
     this.duckSpeed = DUCK_SPEED_IDEAL;
     this.maxSpeed = this.settings.runSpeed;
+    resetKztPrestrafe(this.kztPrestrafe, this.yaw);
     this.rawDuckPrev = false;
     this.lastDuckTime = Number.NEGATIVE_INFINITY;
     this.fullDuckX = 0;
@@ -342,6 +346,7 @@ export class PlayerController implements MovementContext {
     // max speed for the whole tick, from the velocity and the stamina the
     // tick starts with. ReduceTimers (stamina recovery) comes after it.
     filterDuckKey(this);
+    updateKztPrestrafe(this, dt);
     this.maxSpeed = commandMaxSpeed(this);
     if (this.settings.stamina.enabled) {
       this.stamina = recoverStamina(this.stamina, this.settings.stamina.recoveryRate, dt);
@@ -398,6 +403,7 @@ export class PlayerController implements MovementContext {
             this.hasWalkMovedSinceLastJump = true;
             this.groundTicksSinceLanding++;
           } else {
+            dropKztBoost(this);
             airMove(this, dt);
           }
           categorizePosition(this);

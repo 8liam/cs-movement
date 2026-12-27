@@ -32,6 +32,9 @@ export * from './physics/World/World.js';
 export * from './settings/Settings.js';
 
 export * from './player/Jump/Jump.config.js';
+export * from './player/KztPrestrafe/KztPrestrafe.config.js';
+export { resetKztPrestrafe } from './player/KztPrestrafe/KztPrestrafe.js';
+export type { KztPrestrafeState } from './player/KztPrestrafe/KztPrestrafe.types.js';
 export * from './player/Duck/Duck.config.js';
 export * from './player/Ladder/Ladder.config.js';
 export * from './player/StepMove/StepMove.config.js';

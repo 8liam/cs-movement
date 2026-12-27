@@ -18,10 +18,10 @@ import { MIN_WALK_SPEED } from './WalkMove.config.js';
 
 export function walkMove(ctx: MovementContext, dt: number): void {
   ctx.velocity.y = 0;
-  applyFriction(ctx.velocity, FRICTION, STOP_SPEED, dt);
+  applyFriction(ctx.velocity, ctx.settings.friction ?? FRICTION, STOP_SPEED, dt);
 
   const wishspeed = computeWish(ctx);
-  accelerate(ctx.velocity, ctx.wishDir, wishspeed, ACCELERATE, dt, accelerateModifiers(ctx));
+  accelerate(ctx.velocity, ctx.wishDir, wishspeed, ctx.settings.accelerate ?? ACCELERATE, dt, accelerateModifiers(ctx));
   ctx.velocity.y = 0;
 
   // "nopre" is what stock CS:GO does: WalkMove always clamps ground speed to

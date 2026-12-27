@@ -151,7 +151,7 @@ Not ported: Danger Zone's surface float (`sv_water_swim_mode 1`), slime, `+moveu
 | `waterJumpTime` | Milliseconds left of a hop out of the water onto a ledge, `0` otherwise |
 | `horizontalSpeed` | `length2D(velocity)` — the HUD number |
 | `eyeHeight` | Eye height for the current duck amount (eased like CS's `SetDuckedEyeOffset`): 64.062561 standing, 46.044968 ducked, the values a CS:GO client gets from the server's 64 and 46 |
-| `maxSpeed` | Max speed for the current tick (CS's `mv->m_flMaxSpeed`): `runSpeed`, cut by the walk key, stamina and the duck amount |
+| `maxSpeed` | Max speed for the current tick (CS's `mv->m_flMaxSpeed`): `runSpeed` with the KZTimer boost, cut by the walk key, stamina and the duck amount |
 | `stamina` | Fatigue pool in CS units, 0–`settings.stamina.max` (only when `settings.stamina.enabled`) |
 | `lastHopQuality` | `'perfect'` / `'normal'` / `null` (only when `settings.perf.enabled`) |
 
@@ -186,11 +186,35 @@ settings.airAccelerate = 100;   // KZ server default (CS:GO is 12)
 | `airAccelerate` | `100` | `sv_airaccelerate` — CS:GO default is `12` |
 | `runSpeed` / `walkSpeed` / `crouchSpeed` | `250` / `130` / `85` | Max speeds in units/sec |
 | `ladderScaleSpeed` | `0.78` | `sv_ladder_scale_speed`: scale on the climb velocity. `0.78` climbs straight up at 156 u/s, `1` (KZTimer servers) at 200. As in the engine, more than `1` counts as `1`, and `0` turns the scale off (200 u/s). Optional: absent means `0.78` |
+| `friction` / `accelerate` | `5.2` / `5.5` | `sv_friction` and `sv_accelerate`, on the ground and in water. Optional |
+| `maxJumpSpeed` | none | Cap on the horizontal speed of a jump. Optional |
+| `kztPrestrafe` | off | KZTimer's prestrafe, see below. Optional |
 | `sensitivity` | `1.5` | Mouse sensitivity |
 | `mYaw` | `0.022` | Degrees per mouse count |
 | `viewPunch` | `false` | Landing view-punch offset |
 | `stamina` | disabled | CS:GO's stamina (`sv_stamina*`: max 80, jump 0.08/land 0.05 per u/s, recovery 60/s) |
 | `perf` | disabled | Perfect-bhop velocity carry |
+
+### KZTimer
+
+`KZT_SETTINGS` is a preset that plays like KZTimer, the CS:GO KZ mode:
+
+```ts
+import { KZT_SETTINGS } from '@unsurf/cs-movement';
+
+const settings = structuredClone(KZT_SETTINGS);
+settings.autobhop = true; // KZTimer has none
+```
+
+| Setting | In the preset | What it does |
+| --- | --- | --- |
+| `kztPrestrafe` | `true` | Turning with a strafe key while running raises the ground speed from 250 to about 276 in half a second. W, A and D together work too and run straight (the "ourfather"). It stays for 0.2 seconds after the last turn, and a turn of more than about 0.6 seconds loses it again |
+| `maxJumpSpeed` | `380` | The most horizontal speed a jump leaves the ground with |
+| `friction` / `accelerate` | `5` / `6.5` | `sv_friction` and `sv_accelerate`. CS:GO has 5.2 and 5.5 |
+| `ladderScaleSpeed` | `1` | Climbs at 200 u/s |
+| `autobhop`, `bhopSpeedClamp` | `false` | Every hop needs a fresh press, and nothing clamps it to 286 |
+
+The first four rows are optional settings and work without the preset. The numbers come from the KZTimer and GOKZ plugins, the code does not. KZTimer only runs at 128 ticks, and so should this preset. After a teleport of your own, call `resetKztPrestrafe(player.kztPrestrafe, player.yaw)`. Not in it: KZTimer's 315 cap on a jump out of a double duck, its slope fix, and GOKZ's rule that a jump and duck on the same tick jumps standing.
 
 ### Bunnyhopping modes
 
@@ -230,6 +254,7 @@ Everything is exported from `@unsurf/cs-movement`.
 
 - `Settings`, `CrosshairSettings`, `StaminaSettings`, `PerfSettings` — types
 - `DEFAULT_SETTINGS` — default values
+- `KZT_SETTINGS`: the KZTimer preset
 - `loadSettings()` / `saveSettings()` — localStorage persistence (browser only)
 
 ### Math
