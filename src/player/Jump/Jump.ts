@@ -9,6 +9,7 @@ import { length, length2D, scale } from '../../math/vec3.js';
 import { finishGravity } from '../Gravity/Gravity.js';
 import { addStamina, staminaJumpMultiplier } from '../../physics/Stamina/Stamina.js';
 import { WATER_LEVEL } from '../CheckWater/CheckWater.config.js';
+import { applySimpleKzTakeoff } from '../SimpleKz/SimpleKz.js';
 import type { MovementContext } from '../MovementContext.js';
 import { BHOP_MAX_SPEED_FACTOR, JUMP_VELOCITY, SWIM_JUMP_VELOCITY } from './Jump.config.js';
 
@@ -51,6 +52,8 @@ export function checkJump(ctx: MovementContext, dt: number): void {
       scale(ctx.velocity, ctx.velocity, maxScaled / speed);
     }
   }
+
+  applySimpleKzTakeoff(ctx, dt);
 
   const { maxJumpSpeed } = ctx.settings;
   if (maxJumpSpeed !== undefined) {

@@ -45,6 +45,12 @@ export interface Settings {
    * with noPrestrafe on. Absent means off.
    */
   kztPrestrafe?: boolean;
+  /**
+   * GOKZ's SimpleKZ: turning at up to 90 degrees a second while running adds up
+   * to 26.5 u/s, and a perfect hop takes off with 0.2 times the landing speed
+   * and 200. Use it with noPrestrafe on. Absent means off.
+   */
+  simpleKz?: boolean;
   /** The most horizontal speed a jump leaves the ground with. KZTimer has 380. Absent means no limit. */
   maxJumpSpeed?: number;
   /** sv_friction, on the ground and in water. Absent means FRICTION, 5.2. */

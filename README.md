@@ -151,7 +151,7 @@ Not ported: Danger Zone's surface float (`sv_water_swim_mode 1`), slime, `+moveu
 | `waterJumpTime` | Milliseconds left of a hop out of the water onto a ledge, `0` otherwise |
 | `horizontalSpeed` | `length2D(velocity)` — the HUD number |
 | `eyeHeight` | Eye height for the current duck amount (eased like CS's `SetDuckedEyeOffset`): 64.062561 standing, 46.044968 ducked, the values a CS:GO client gets from the server's 64 and 46 |
-| `maxSpeed` | Max speed for the current tick (CS's `mv->m_flMaxSpeed`): `runSpeed` with the KZTimer boost, cut by the walk key, stamina and the duck amount |
+| `maxSpeed` | Max speed for the current tick (CS's `mv->m_flMaxSpeed`): `runSpeed` with the KZTimer or SimpleKZ boost, cut by the walk key, stamina and the duck amount |
 | `stamina` | Fatigue pool in CS units, 0–`settings.stamina.max` (only when `settings.stamina.enabled`) |
 | `lastHopQuality` | `'perfect'` / `'normal'` / `null` (only when `settings.perf.enabled`) |
 
@@ -189,6 +189,7 @@ settings.airAccelerate = 100;   // KZ server default (CS:GO is 12)
 | `friction` / `accelerate` | `5.2` / `5.5` | `sv_friction` and `sv_accelerate`, on the ground and in water. Optional |
 | `maxJumpSpeed` | none | Cap on the horizontal speed of a jump. Optional |
 | `kztPrestrafe` | off | KZTimer's prestrafe, see below. Optional |
+| `simpleKz` | off | SimpleKZ's prestrafe and takeoff speed, see below. Optional |
 | `sensitivity` | `1.5` | Mouse sensitivity |
 | `mYaw` | `0.022` | Degrees per mouse count |
 | `viewPunch` | `false` | Landing view-punch offset |
@@ -215,6 +216,28 @@ settings.autobhop = true; // KZTimer has none
 | `autobhop`, `bhopSpeedClamp` | `false` | Every hop needs a fresh press, and nothing clamps it to 286 |
 
 The first four rows are optional settings and work without the preset. The numbers come from the KZTimer and GOKZ plugins, the code does not. KZTimer only runs at 128 ticks, and so should this preset. After a teleport of your own, call `resetKztPrestrafe(player.kztPrestrafe, player.yaw)`. Not in it: KZTimer's 315 cap on a jump out of a double duck, its slope fix, and GOKZ's rule that a jump and duck on the same tick jumps standing.
+
+GOKZ's KZTimer mode is this preset too. Its two other modes have their own.
+
+### SimpleKZ and Vanilla
+
+`SKZ_SETTINGS` plays like GOKZ's SimpleKZ mode, and `VANILLA_SETTINGS` like its Vanilla mode. Both are for 128 ticks and have no auto bhop.
+
+| Setting | SimpleKZ | Vanilla |
+| --- | --- | --- |
+| `simpleKz` | `true` | off |
+| `friction` / `accelerate` | `5.2` / `6.5` | `5.2` / `5.5` |
+| `airAccelerate` | `100` | `12` |
+| `ladderScaleSpeed` | `1` | `0.78` |
+| `stamina` | off | on |
+| `bhopSpeedClamp` | `false` | `true` |
+
+`simpleKz` does two things:
+
+- Turning while running adds up to 26.5 u/s, so 250 becomes 276.5 after 0.6 seconds at 90 degrees a second. A slower turn adds less. Any one movement key is enough. It stays while the turn goes on, shrinks when the turn slows down, and starts again when the turn changes direction.
+- A perfect hop takes off with 0.2 times the landing speed and 200, times the prestrafe at the landing, and never faster than the landing. A landing at 300 leaves with 260. A press up to 3 ticks early still counts. The prestrafe fades in the air by 36 u/s a second.
+
+The numbers come from the GOKZ plugins, the code does not. After a teleport of your own, call `resetSimpleKz(player.simpleKz, player.yaw)`. Not in it: SimpleKZ's slope fix, its faster duck and its even jump height, and the rule that a jump and duck on the same tick jumps standing, which all GOKZ modes have.
 
 ### Bunnyhopping modes
 
@@ -255,6 +278,7 @@ Everything is exported from `@unsurf/cs-movement`.
 - `Settings`, `CrosshairSettings`, `StaminaSettings`, `PerfSettings` — types
 - `DEFAULT_SETTINGS` — default values
 - `KZT_SETTINGS`: the KZTimer preset
+- `SKZ_SETTINGS`, `VANILLA_SETTINGS`: GOKZ's SimpleKZ and Vanilla modes
 - `loadSettings()` / `saveSettings()` — localStorage persistence (browser only)
 
 ### Math

@@ -17,6 +17,7 @@ import type { World } from '../physics/World/World.js';
 import type { Settings } from '../settings/Settings.js';
 import type { WaterLevel, WaterProbes } from './CheckWater/CheckWater.types.js';
 import type { KztPrestrafeState } from './KztPrestrafe/KztPrestrafe.types.js';
+import type { SimpleKzState } from './SimpleKz/SimpleKz.types.js';
 import type { ContactLog } from './ContactLog/ContactLog.js';
 
 /** Shared by every behavior that turns ctx.yaw/pitch (degrees) into a direction vector. */
@@ -65,6 +66,7 @@ export interface MovementContext {
    */
   maxSpeed: number;
   readonly kztPrestrafe: KztPrestrafeState;
+  readonly simpleKz: SimpleKzState;
   /** Simulated seconds since spawn (gpGlobals->curtime). */
   time: number;
   /** MOVETYPE_LADDER: on a ladder as of the last ladderMove. */
