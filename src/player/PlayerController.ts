@@ -43,6 +43,7 @@ import { checkWaterJump, waterJump } from './WaterJump/WaterJump.js';
 import { waterMove } from './WaterMove/WaterMove.js';
 import { START_OF_TICK_LIFTOFF_VELOCITY } from './CategorizePosition/CategorizePosition.config.js';
 import { createKztPrestrafe, dropKztBoost, resetKztPrestrafe, updateKztPrestrafe } from './KztPrestrafe/KztPrestrafe.js';
+import { createSimpleKz, dropSimpleKzBoost, noteJumpKey, resetSimpleKz, updateSimpleKz } from './SimpleKz/SimpleKz.js';
 import { checkStuck } from './StuckCheck/StuckCheck.js';
 import { detectBlockedMove } from './BlockedMove/BlockedMove.js';
 import { createMouseInputHandlers } from './MouseInput/MouseInput.js';
@@ -82,6 +83,8 @@ export class PlayerController implements MovementContext {
   maxSpeed: number;
   /** Only does something while settings.kztPrestrafe is on. */
   readonly kztPrestrafe = createKztPrestrafe();
+  /** Only does something while settings.simpleKz is on. */
+  readonly simpleKz = createSimpleKz();
   time = 0;
   onLadder = false;
   readonly ladderNormal = vec3();
@@ -301,6 +304,7 @@ export class PlayerController implements MovementContext {
     this.duckSpeed = DUCK_SPEED_IDEAL;
     this.maxSpeed = this.settings.runSpeed;
     resetKztPrestrafe(this.kztPrestrafe, this.yaw);
+    resetSimpleKz(this.simpleKz, this.yaw);
     this.rawDuckPrev = false;
     this.lastDuckTime = Number.NEGATIVE_INFINITY;
     this.fullDuckX = 0;
@@ -347,6 +351,7 @@ export class PlayerController implements MovementContext {
     // tick starts with. ReduceTimers (stamina recovery) comes after it.
     filterDuckKey(this);
     updateKztPrestrafe(this, dt);
+    updateSimpleKz(this, dt);
     this.maxSpeed = commandMaxSpeed(this);
     if (this.settings.stamina.enabled) {
       this.stamina = recoverStamina(this.stamina, this.settings.stamina.recoveryRate, dt);
@@ -404,6 +409,7 @@ export class PlayerController implements MovementContext {
             this.groundTicksSinceLanding++;
           } else {
             dropKztBoost(this);
+            dropSimpleKzBoost(this);
             airMove(this, dt);
           }
           categorizePosition(this);
@@ -425,6 +431,7 @@ export class PlayerController implements MovementContext {
     // Landing view punch (render-only, optional).
     this.landPunch *= Math.max(0, 1 - 10 * dt);
     this.oldJump = this.input.jump;
+    noteJumpKey(this, dt);
     this.recordTick();
 
     copy(this.currPos, this.origin);
