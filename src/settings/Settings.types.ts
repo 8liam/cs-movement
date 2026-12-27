@@ -39,6 +39,18 @@ export interface Settings {
    * sprint.
    */
   noPrestrafe: boolean;
+  /**
+   * KZTimer's prestrafe: turning with a strafe key while running raises
+   * runSpeed by up to 10.4% (276 of 250). W, A and D together count too. Use it
+   * with noPrestrafe on. Absent means off.
+   */
+  kztPrestrafe?: boolean;
+  /** The most horizontal speed a jump leaves the ground with. KZTimer has 380. Absent means no limit. */
+  maxJumpSpeed?: number;
+  /** sv_friction, on the ground and in water. Absent means FRICTION, 5.2. */
+  friction?: number;
+  /** sv_accelerate, on the ground and in water. Absent means ACCELERATE, 5.5. */
+  accelerate?: number;
   airAccelerate: number;
   runSpeed: number;
   walkSpeed: number;

@@ -41,3 +41,25 @@ export const DEFAULT_SETTINGS: Settings = {
   stamina: { ...DEFAULT_STAMINA_SETTINGS },
   perf: { ...DEFAULT_PERF_SETTINGS },
 };
+
+/**
+ * KZTimer, the CS:GO KZ mode that GOKZ also has as "KZTimer": its prestrafe,
+ * the 380 cap on jumps, and the cvars its servers enforce. It runs at 128 ticks
+ * only, and has no auto bhop. Clone it like DEFAULT_SETTINGS.
+ */
+export const KZT_SETTINGS: Settings = {
+  ...DEFAULT_SETTINGS,
+  crosshair: { ...DEFAULT_SETTINGS.crosshair },
+  stamina: { ...DEFAULT_SETTINGS.stamina },
+  perf: { ...DEFAULT_SETTINGS.perf },
+  tickRate: 128,
+  autobhop: false,
+  bhopSpeedClamp: false,
+  noPrestrafe: true,
+  kztPrestrafe: true,
+  maxJumpSpeed: 380,
+  friction: 5,
+  accelerate: 6.5,
+  airAccelerate: 100,
+  ladderScaleSpeed: 1,
+};

@@ -16,6 +16,7 @@ import type { TraceResult } from '../physics/Collision/Collision.types.js';
 import type { World } from '../physics/World/World.js';
 import type { Settings } from '../settings/Settings.js';
 import type { WaterLevel, WaterProbes } from './CheckWater/CheckWater.types.js';
+import type { KztPrestrafeState } from './KztPrestrafe/KztPrestrafe.types.js';
 import type { ContactLog } from './ContactLog/ContactLog.js';
 
 /** Shared by every behavior that turns ctx.yaw/pitch (degrees) into a direction vector. */
@@ -63,6 +64,7 @@ export interface MovementContext {
    * with, then cropped by the duck. Every move in the tick reads this value.
    */
   maxSpeed: number;
+  readonly kztPrestrafe: KztPrestrafeState;
   /** Simulated seconds since spawn (gpGlobals->curtime). */
   time: number;
   /** MOVETYPE_LADDER: on a ladder as of the last ladderMove. */
