@@ -5,6 +5,7 @@
  * SPDX-License-Identifier: LicenseRef-See-NOTICE
  */
 import { STANDABLE_NORMAL } from '../../constants.js';
+import { cos, sin } from '../../math/elementary.js';
 import { copy, scale, set, vec3 } from '../../math/vec3.js';
 import { viewOffset } from '../CheckWater/CheckWater.js';
 import { WATER_LEVEL } from '../CheckWater/CheckWater.config.js';
@@ -44,8 +45,8 @@ export function checkWaterJump(ctx: MovementContext): void {
 
   const { origin, mins, maxs, velocity } = ctx;
   const yawRad = ctx.yaw * DEG2RAD;
-  const forwardX = -Math.sin(yawRad);
-  const forwardZ = -Math.cos(yawRad);
+  const forwardX = -sin(yawRad);
+  const forwardZ = -cos(yawRad);
   // Backing into the water (off steps, say): do not pop forward.
   if (velocity.x * forwardX + velocity.z * forwardZ < 0) return;
 

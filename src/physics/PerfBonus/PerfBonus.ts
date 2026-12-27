@@ -4,6 +4,7 @@
  * Copyright 2026 unsurf
  * SPDX-License-Identifier: Apache-2.0
  */
+import { exp } from '../../math/elementary.js';
 
 /**
  * Squeezes a speed above `ceiling` asymptotically toward it, so a chain
@@ -17,5 +18,5 @@
 export function applyAirSpeedCeiling(speed: number, ceiling: number, softness: number): number {
   if (speed <= ceiling) return speed;
   const excess = speed - ceiling;
-  return ceiling + softness * (1 - Math.exp(-excess / softness));
+  return ceiling + softness * (1 - exp(-excess / softness));
 }

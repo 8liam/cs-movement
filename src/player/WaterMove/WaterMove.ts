@@ -8,6 +8,7 @@
 // them: a (forward, side) vector whose length is the current max speed.
 
 import { PLAYER_MAX_SPEED } from '../../constants.js';
+import { cos, sin } from '../../math/elementary.js';
 import { addScaled, copy, length, scale, set, vec3 } from '../../math/vec3.js';
 import { ACCELERATE } from '../../physics/Accelerate/Accelerate.config.js';
 import { FRICTION } from '../../physics/Friction/Friction.config.js';
@@ -38,12 +39,12 @@ const stepProbeStart = vec3();
 export function waterMove(ctx: MovementContext, dt: number): void {
   const yawRad = ctx.yaw * DEG2RAD;
   const pitchRad = ctx.pitch * DEG2RAD;
-  const cosPitch = Math.cos(pitchRad);
-  const forwardX = -Math.sin(yawRad) * cosPitch;
-  const forwardY = Math.sin(pitchRad);
-  const forwardZ = -Math.cos(yawRad) * cosPitch;
-  const rightX = Math.cos(yawRad);
-  const rightZ = -Math.sin(yawRad);
+  const cosPitch = cos(pitchRad);
+  const forwardX = -sin(yawRad) * cosPitch;
+  const forwardY = sin(pitchRad);
+  const forwardZ = -cos(yawRad) * cosPitch;
+  const rightX = cos(yawRad);
+  const rightZ = -sin(yawRad);
 
   const maxSpeed = ctx.maxSpeed;
   const keyForward = (ctx.input.forward ? 1 : 0) - (ctx.input.back ? 1 : 0);

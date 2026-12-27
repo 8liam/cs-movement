@@ -50,6 +50,10 @@ The simulation is a single `tick(dt)` call that runs the full Source engine pipe
 **What you bring:** geometry (brushes), a render loop, and input.
 **What this provides:** the physics. Read `player.origin` and `player.velocity` each frame to draw.
 
+### Replays
+
+The same settings, world, start, `dt` and inputs give the same run, bit for bit, in every JavaScript engine. `Math.sin`, `Math.cos` and `Math.exp` can differ in their last digits from one browser to the next, so the physics has its own. To record a run, keep `input`, `yaw` and `pitch` for each tick. Code of your own that places brushes or changes the player should use the exported `sin`, `cos` and `exp` too. A recording only plays back on the version of the library that made it.
+
 ### Building a world
 
 ```ts
@@ -232,6 +236,7 @@ Everything is exported from `@unsurf/cs-movement`.
 
 - `Vec3` type, `vec3(x, y, z)` constructor
 - `copy`, `set`, `add`, `sub`, `addScaled`, `scale`, `dot`, `cross`, `length`, `length2D`, `lengthSq`, `normalize`, `clone`
+- `sin`, `cos`, `exp`: the same result in every JavaScript engine
 
 ### Physics (pure functions)
 
