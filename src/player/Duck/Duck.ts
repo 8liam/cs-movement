@@ -4,14 +4,11 @@
  * Copyright 2026 unsurf
  * SPDX-License-Identifier: LicenseRef-See-NOTICE
  */
-import { set, vec3 } from '../../math/vec3.js';
-import { categorizePosition } from '../CategorizePosition/CategorizePosition.js';
+import { CSGO_BODY } from '../Body/Body.config.js';
 import { WATER_LEVEL } from '../CheckWater/CheckWater.config.js';
 import { cropMaxSpeedForDuck } from '../CurrentMaxSpeed/CurrentMaxSpeed.js';
 import type { MovementContext } from '../MovementContext.js';
 import {
-  AIR_DUCK_ORIGIN_SHIFT,
-  CROUCH_STUCK_MAX_STEPS,
   DUCK_IN_SPEED_FACTOR,
   DUCK_SPAM_PENALTY,
   DUCK_SPEED_IDEAL,
@@ -19,47 +16,11 @@ import {
   DUCK_SPEED_RECOVERY,
   DUCK_SPEED_RECOVERY_DISTANCE,
   DUCK_SPEED_RECOVERY_FAR,
-  HULL_DUCK_HEIGHT,
-  HULL_HALF_WIDTH,
-  HULL_STAND_HEIGHT,
   TIME_BETWEEN_DUCKS,
   UNDUCK_FLAG_AMOUNT,
   UNDUCK_SPEED_MIN,
 } from './Duck.config.js';
-
-export const STAND_MINS = vec3(-HULL_HALF_WIDTH, 0, -HULL_HALF_WIDTH);
-export const STAND_MAXS = vec3(HULL_HALF_WIDTH, HULL_STAND_HEIGHT, HULL_HALF_WIDTH);
-export const DUCK_MINS = vec3(-HULL_HALF_WIDTH, 0, -HULL_HALF_WIDTH);
-export const DUCK_MAXS = vec3(HULL_HALF_WIDTH, HULL_DUCK_HEIGHT, HULL_HALF_WIDTH);
-
-/** Airborne = no ground and not gripping a ladder (the only states where duck moves the feet). */
-function isAirborne(ctx: MovementContext): boolean {
-  return !ctx.onGround && !ctx.onLadder;
-}
-
-/** FixPlayerCrouchStuck(upward): if the new hull is embedded, nudge up 1u at a time (max 36) until free. */
-function fixCrouchStuck(ctx: MovementContext): void {
-  if (ctx.world.isPositionFree(ctx.origin, ctx.mins, ctx.maxs)) return;
-  const startY = ctx.origin.y;
-  for (let i = 0; i < CROUCH_STUCK_MAX_STEPS; i++) {
-    ctx.origin.y += 1;
-    if (ctx.world.isPositionFree(ctx.origin, ctx.mins, ctx.maxs)) return;
-  }
-  ctx.origin.y = startY; // failed: leave the player where they were
-}
-
-/**
- * CanUnduck: the standing hull must fit. On the ground that is the current
- * position; off it the standing hull has to sweep clear over the 9 units an
- * airborne unduck drops the feet. A ladder counts as off the ground here,
- * although FinishUnDuck then leaves the feet of a climber where they are.
- */
-function canUnduck(ctx: MovementContext): boolean {
-  if (ctx.onGround) return ctx.world.isPositionFree(ctx.origin, STAND_MINS, STAND_MAXS);
-  set(ctx.tmpA, ctx.origin.x, ctx.origin.y - AIR_DUCK_ORIGIN_SHIFT, ctx.origin.z);
-  const tr = ctx.world.trace(ctx.origin, ctx.tmpA, STAND_MINS, STAND_MAXS, ctx.traceResult);
-  return !tr.startSolid && tr.fraction === 1;
-}
+import { canUnduck, finishDuck, finishUnduck } from './DuckHull.js';
 
 /** Valve's Approach(): move `value` toward `target` by at most `step`. */
 function approach(target: number, value: number, step: number): number {
@@ -73,32 +34,6 @@ function approach(target: number, value: number, step: number): number {
 function duckingEnabled(ctx: MovementContext): boolean {
   if (ctx.duckSpeed < DUCK_SPEED_MIN_ENABLED) return false;
   return ctx.duckFlag || ctx.time >= ctx.lastDuckTime + TIME_BETWEEN_DUCKS;
-}
-
-function finishDuck(ctx: MovementContext): void {
-  // In the air the feet come up by half the hull-height delta. Not while at
-  // least waist-deep in water (March 2019 CS:GO source, FinishDuck): a
-  // swimmer ducks from the head down. FinishUnDuck has no such exception.
-  if (isAirborne(ctx) && ctx.waterLevel < WATER_LEVEL.Waist) ctx.origin.y += AIR_DUCK_ORIGIN_SHIFT;
-  ctx.ducked = true;
-  ctx.ducking = false;
-  ctx.duckFlag = true;
-  ctx.duckFrac = 1;
-  ctx.lastDuckTime = ctx.time;
-  fixCrouchStuck(ctx);
-  // "Recategorize position since ducking can change origin."
-  categorizePosition(ctx);
-}
-
-function finishUnduck(ctx: MovementContext): void {
-  if (isAirborne(ctx)) ctx.origin.y -= AIR_DUCK_ORIGIN_SHIFT;
-  ctx.ducked = false;
-  ctx.ducking = false;
-  ctx.duckFlag = false;
-  ctx.duckFrac = 0;
-  // "Recategorize position since ducking can change origin." An airborne
-  // unduck that drops the feet to within 2 units of the floor lands here.
-  categorizePosition(ctx);
 }
 
 /**
@@ -147,14 +82,17 @@ export function updateDuck(ctx: MovementContext, dt: number): void {
 
   if (held && ctx.ducking) {
     ctx.duckFrac = approach(1, ctx.duckFrac, dt * ctx.duckSpeed * DUCK_IN_SPEED_FACTOR);
-    if (ctx.duckFrac >= 1 || !touchingGround) finishDuck(ctx);
+    // At least waist-deep in water the feet stay (March 2019 CS:GO source,
+    // FinishDuck): a swimmer ducks from the head down. FinishUnDuck has no
+    // such exception.
+    if (ctx.duckFrac >= 1 || !touchingGround) finishDuck(ctx, CSGO_BODY, ctx.waterLevel >= WATER_LEVEL.Waist);
   }
 
   if (!held && ctx.ducking) {
-    if (canUnduck(ctx)) {
+    if (canUnduck(ctx, CSGO_BODY)) {
       ctx.duckFrac = approach(0, ctx.duckFrac, dt * Math.max(UNDUCK_SPEED_MIN, ctx.duckSpeed));
       ctx.ducked = false;
-      if (ctx.duckFrac <= 0 || !touchingGround) finishUnduck(ctx);
+      if (ctx.duckFrac <= 0 || !touchingGround) finishUnduck(ctx, CSGO_BODY);
       if (ctx.duckFrac <= UNDUCK_FLAG_AMOUNT) ctx.duckFlag = false;
     } else {
       // Something overhead: snap back to fully ducked and retry later.

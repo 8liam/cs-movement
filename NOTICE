@@ -24,3 +24,8 @@ These contain ported code:
 They follow game/shared/gamemovement.cpp, game/shared/cstrike15/
 cs_gamemovement.cpp, game/shared/movevars_shared.cpp and engine/cmodel.cpp.
 Some of these folders also hold original code. The list may not be complete.
+
+src/player/SourceDuck, and the acceleration by wished speed in Accelerate, are
+ported from Valve's public Source SDK 2013 (game/shared/gamemovement.cpp),
+copyright Valve Corporation, under the Source 1 SDK License:
+https://github.com/ValveSoftware/source-sdk-2013/blob/master/LICENSE

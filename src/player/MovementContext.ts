@@ -59,6 +59,8 @@ export interface MovementContext {
   lastDuckTime: number; // m_flLastDuckTime: ctx.time when a duck last finished
   fullDuckX: number; // m_vecLastPositionAtFullCrouchSpeed
   fullDuckZ: number;
+  /** Only for settings.game 'css': milliseconds into the duck or the unduck, at most 1000. */
+  duckTimer: number;
   /**
    * mv->m_flMaxSpeed: the max speed for this tick. Set once at the start of
    * the tick from the walk key, the velocity and the stamina the tick began
