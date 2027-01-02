@@ -12,4 +12,6 @@ export interface AccelerateModifiers {
   speedFactor: number;
   /** Walk key held and not ducking: acceleration fades out just below the walk goal speed. */
   walking: boolean;
+  /** Source before CS:GO: the step scales with the wished speed alone, and the other two do nothing. Absent means off. */
+  byWishSpeed?: boolean;
 }

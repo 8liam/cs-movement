@@ -6,10 +6,9 @@
  */
 import { simpleSpline } from '../../math/spline.js';
 import { copy, vec3 } from '../../math/vec3.js';
+import { bodyOf } from '../Body/Body.js';
 import type { MovementContext } from '../MovementContext.js';
 import {
-  VIEW_OFFSET_DUCK,
-  VIEW_OFFSET_STAND,
   WATER_FEET_PROBE_HEIGHT,
   WATER_LEVEL,
   WATER_PROBE_REUSE_DIST_SQ,
@@ -38,11 +37,12 @@ export function resetWaterProbes(ctx: MovementContext): void {
 
 /**
  * player->GetViewOffset().z: the eye height movement uses, eased between the
- * standing and ducked offsets by the duck amount. The server's exact 64 / 46,
- * not the networked value a client renders from.
+ * standing and ducked offsets by the duck amount. The server's exact 64 / 46
+ * for CS:GO, not the networked value a client renders from.
  */
 export function viewOffset(ctx: MovementContext): number {
-  return VIEW_OFFSET_STAND + (VIEW_OFFSET_DUCK - VIEW_OFFSET_STAND) * simpleSpline(ctx.duckFrac);
+  const { viewStand, viewDuck } = bodyOf(ctx.settings);
+  return viewStand + (viewDuck - viewStand) * simpleSpline(ctx.duckFrac);
 }
 
 /**

@@ -24,8 +24,10 @@ import type { World } from '../physics/World/World.js';
 import type { Settings } from '../settings/Settings.js';
 
 import { type InputState, type MovementContext } from './MovementContext.js';
-import { DUCK_MAXS, DUCK_MINS, STAND_MAXS, STAND_MINS, filterDuckKey, updateDuck } from './Duck/Duck.js';
-import { DUCK_SPEED_IDEAL, EYE_DUCK, EYE_STAND } from './Duck/Duck.config.js';
+import { bodyOf } from './Body/Body.js';
+import { filterDuckKey, updateDuck } from './Duck/Duck.js';
+import { DUCK_SPEED_IDEAL } from './Duck/Duck.config.js';
+import { readDuckKey, updateSourceDuck } from './SourceDuck/SourceDuck.js';
 import { fullLadderMove, ladderMove } from './Ladder/Ladder.js';
 import { checkJump } from './Jump/Jump.js';
 import { checkVelocity } from './CheckVelocity/CheckVelocity.js';
@@ -79,6 +81,7 @@ export class PlayerController implements MovementContext {
   lastDuckTime = Number.NEGATIVE_INFINITY;
   fullDuckX = 0;
   fullDuckZ = 0;
+  duckTimer = 0;
   /** Max speed for the current tick (walk key, stamina and duck applied). */
   maxSpeed: number;
   /** Only does something while settings.kztPrestrafe is on. */
@@ -104,8 +107,8 @@ export class PlayerController implements MovementContext {
   // Interpolation snapshots (position + eye height per tick).
   prevPos: Vec3;
   currPos: Vec3;
-  prevEye = EYE_STAND;
-  currEye = EYE_STAND;
+  prevEye: number;
+  currEye: number;
 
   landPunch = 0; // downward view offset from landing, decays each tick
 
@@ -173,6 +176,8 @@ export class PlayerController implements MovementContext {
     this.prevPos = clone(spawn);
     this.currPos = clone(spawn);
     this.maxSpeed = settings.runSpeed;
+    this.prevEye = bodyOf(settings).eyeStand;
+    this.currEye = this.prevEye;
   }
 
   /**
@@ -185,17 +190,18 @@ export class PlayerController implements MovementContext {
   }
 
   get mins(): Vec3 {
-    return this.ducked ? DUCK_MINS : STAND_MINS;
+    return bodyOf(this.settings).mins;
   }
 
   get maxs(): Vec3 {
-    return this.ducked ? DUCK_MAXS : STAND_MAXS;
+    const { duckMaxs, standMaxs } = bodyOf(this.settings);
+    return this.ducked ? duckMaxs : standMaxs;
   }
 
   get eyeHeight(): number {
     // SetDuckedEyeOffset eases the view height with SimpleSpline.
-    const t = this.duckFrac;
-    return EYE_STAND + (EYE_DUCK - EYE_STAND) * simpleSpline(t);
+    const { eyeStand, eyeDuck } = bodyOf(this.settings);
+    return eyeStand + (eyeDuck - eyeStand) * simpleSpline(this.duckFrac);
   }
 
   get horizontalSpeed(): number {
@@ -309,8 +315,9 @@ export class PlayerController implements MovementContext {
     this.lastDuckTime = Number.NEGATIVE_INFINITY;
     this.fullDuckX = 0;
     this.fullDuckZ = 0;
-    this.prevEye = EYE_STAND;
-    this.currEye = EYE_STAND;
+    this.duckTimer = 0;
+    this.prevEye = bodyOf(this.settings).eyeStand;
+    this.currEye = this.prevEye;
     this.landPunch = 0;
     this.fallVelocity = 0;
     this.stuckTicks = 0;
@@ -349,7 +356,9 @@ export class PlayerController implements MovementContext {
     // PlayerMove opens with CheckParameters: the duck key filter, then the
     // max speed for the whole tick, from the velocity and the stamina the
     // tick starts with. ReduceTimers (stamina recovery) comes after it.
-    filterDuckKey(this);
+    const isSourceDuck = this.settings.game === 'css';
+    if (isSourceDuck) readDuckKey(this);
+    else filterDuckKey(this);
     updateKztPrestrafe(this, dt);
     updateSimpleKz(this, dt);
     this.maxSpeed = commandMaxSpeed(this);
@@ -366,7 +375,8 @@ export class PlayerController implements MovementContext {
       // "If we are not on ground, store off how fast we are moving down."
       // Before the duck, which can land the player by recategorizing.
       if (!this.onGround) this.fallVelocity = -this.velocity.y;
-      updateDuck(this, dt);
+      if (isSourceDuck) updateSourceDuck(this, dt);
+      else updateDuck(this, dt);
       // A push-off inside ladderMove clears onLadder and leaves the rest of
       // the tick to the walk move below, like Source switching the movetype
       // to WALK inside LadderMove. Time at a ladder's foot is ground time,

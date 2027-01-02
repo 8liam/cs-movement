@@ -189,6 +189,7 @@ settings.airAccelerate = 100;   // KZ server default (CS:GO is 12)
 | `friction` / `accelerate` | `5.2` / `5.5` | `sv_friction` and `sv_accelerate`, on the ground and in water. Optional |
 | `maxJumpSpeed` | none | Cap on the horizontal speed of a jump. Optional |
 | `kztPrestrafe` | off | KZTimer's prestrafe, see below. Optional |
+| `game` | `'csgo'` | Whose player it is. `'css'` is Counter-Strike: Source, see below. Optional |
 | `simpleKz` | off | SimpleKZ's prestrafe and takeoff speed, see below. Optional |
 | `sensitivity` | `1.5` | Mouse sensitivity |
 | `mYaw` | `0.022` | Degrees per mouse count |
@@ -239,6 +240,29 @@ GOKZ's KZTimer mode is this preset too. Its two other modes have their own.
 
 The numbers come from the GOKZ plugins, the code does not. After a teleport of your own, call `resetSimpleKz(player.simpleKz, player.yaw)`. Not in it: SimpleKZ's slope fix, its faster duck and its even jump height, and the rule that a jump and duck on the same tick jumps standing, which all GOKZ modes have.
 
+### Counter-Strike: Source
+
+`game: 'css'` gives the player the body of Counter-Strike: Source, its duck and its ground acceleration:
+
+```ts
+const settings = structuredClone(DEFAULT_SETTINGS);
+settings.game = 'css';
+settings.noPrestrafe = false; // only CS:GO caps the speed on the ground
+```
+
+| | CS:GO | CS:S |
+| --- | --- | --- |
+| Hull, standing and ducked | 72 and 54 | 62 and 45 |
+| Eyes, standing and ducked | 64 and 46 | 64 and 47 |
+| Feet in the air, ducking and standing up | 9 | 8.5 |
+| Duck on the ground | 0.16 seconds, slower when the key is pressed often | 0.4 seconds down, 0.2 seconds up |
+| Speed while ducking | eases with the duck | full speed until ducked, then `crouchSpeed` until standing |
+| Jump while standing up | yes | no |
+
+Use `bodyOf(settings)` for the sizes. Choose the game before you make the player, or call `respawn()` after a change. It changes nothing else, so set `friction`, `accelerate` and the rest for the server you have in mind. At Source's 66 ticks `dt` is exactly 0.015.
+
+The hull heights come from Valve's [Dimensions page](https://developer.valvesoftware.com/wiki/Dimensions_(Half-Life_2_and_Counter-Strike:_Source)), and a test reaches the jump heights in its table. The duck and the acceleration are ported from the public Source SDK 2013, which CS:S may differ from in details. The ducked eyes (47) are unproven. Not in it: the stamina of CS:S. `stamina` is the one of CS:GO. Ladders and water are also those of CS:GO.
+
 ### Bunnyhopping modes
 
 | `autobhop` | `bhopSpeedClamp` | Behavior |
@@ -279,6 +303,7 @@ Everything is exported from `@unsurf/cs-movement`.
 - `DEFAULT_SETTINGS` — default values
 - `KZT_SETTINGS`: the KZTimer preset
 - `SKZ_SETTINGS`, `VANILLA_SETTINGS`: GOKZ's SimpleKZ and Vanilla modes
+- `bodyOf(settings)`: the sizes of the player, `CSGO_BODY` or `CSS_BODY`. Type: `PlayerBody`
 - `loadSettings()` / `saveSettings()` — localStorage persistence (browser only)
 
 ### Math

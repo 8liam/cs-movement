@@ -37,6 +37,9 @@ export function checkJump(ctx: MovementContext, dt: number): void {
   // from mid-air does nothing on landing. Autobhop skips that check.
   if (!ctx.settings.autobhop && ctx.oldJump) return;
 
+  // Before CS:GO: "Cannot jump [while] in the unduck transition."
+  if (ctx.settings.game === 'css' && ctx.ducking && ctx.duckFlag) return;
+
   // sv_enablebunnyhopping 0: clamp takeoff speed to 1.1 x max speed
   // (CCSGameMovement::PreventBunnyJumping), so hops don't compound speed.
   // The reference is player->m_flMaxspeed, which CS:GO fixes at 260 for

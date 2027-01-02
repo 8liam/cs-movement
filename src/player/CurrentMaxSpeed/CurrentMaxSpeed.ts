@@ -54,9 +54,11 @@ export function cropMaxSpeedForDuck(ctx: MovementContext): void {
 }
 
 const modifiers: AccelerateModifiers = { speedFactor: 1, walking: false };
+const BY_WISH_SPEED: AccelerateModifiers = { speedFactor: 1, walking: false, byWishSpeed: true };
 
 /** CCSGameMovement::Accelerate's duck/walk state, derived from the live context. Reused object. */
 export function accelerateModifiers(ctx: MovementContext): AccelerateModifiers {
+  if (ctx.settings.game === 'css') return BY_WISH_SPEED;
   const { runSpeed, crouchSpeed, walkSpeed } = ctx.settings;
   const ducking = isDuckingState(ctx);
   const walking = isWalkKeyActive(ctx);

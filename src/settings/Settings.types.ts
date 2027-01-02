@@ -6,6 +6,7 @@
  */
 import type { StaminaSettings } from '../physics/Stamina/Stamina.types.js';
 import type { PerfSettings } from '../physics/PerfBonus/PerfBonus.types.js';
+import type { GAMES } from '../player/Body/Body.config.js';
 
 export type { StaminaSettings, PerfSettings };
 
@@ -19,7 +20,16 @@ export interface CrosshairSettings {
   tStyle: boolean; // no top arm
 }
 
+export type Game = (typeof GAMES)[number];
+
 export interface Settings {
+  /**
+   * Whose player this is. 'css' is Counter-Strike: Source: a smaller hull (62
+   * and 45 units tall, not 72 and 54), its duck and its ground acceleration.
+   * Everything else stays as the other settings say. Choose it before the
+   * player is made, or respawn after a change. Absent means 'csgo'.
+   */
+  game?: Game;
   sensitivity: number;
   mYaw: number; // deg per mouse count, CS:GO's m_yaw/m_pitch
   fov: number; // horizontal FOV in CS:GO 4:3 terms

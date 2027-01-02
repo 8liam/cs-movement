@@ -21,6 +21,9 @@ const NO_MODIFIERS: AccelerateModifiers = { speedFactor: 1, walking: false };
  * walking, acceleration also fades to nothing over the last
  * WALK_ACCEL_FADE_RANGE u/s below the walk goal so walk speed doesn't
  * overshoot.
+ *
+ * `mods.byWishSpeed` is the plain CGameMovement::Accelerate of the Source SDK
+ * 2013, which CS:GO replaced.
  */
 export function accelerate(
   vel: Vec3,
@@ -34,10 +37,10 @@ export function accelerate(
   const addspeed = wishspeed - currentspeed;
   if (addspeed <= 0) return;
 
-  const accelScale = Math.max(ACCEL_REFERENCE_SPEED, wishspeed) * mods.speedFactor;
+  const accelScale = mods.byWishSpeed ? wishspeed : Math.max(ACCEL_REFERENCE_SPEED, wishspeed) * mods.speedFactor;
 
   let effectiveAccel = accel;
-  if (mods.walking) {
+  if (mods.walking && !mods.byWishSpeed) {
     const fadeStart = accelScale - WALK_ACCEL_FADE_RANGE;
     const speed = Math.max(0, currentspeed);
     if (speed > fadeStart) {

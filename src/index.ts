@@ -38,7 +38,11 @@ export type { KztPrestrafeState } from './player/KztPrestrafe/KztPrestrafe.types
 export * from './player/SimpleKz/SimpleKz.config.js';
 export { resetSimpleKz } from './player/SimpleKz/SimpleKz.js';
 export type { SimpleKzState } from './player/SimpleKz/SimpleKz.types.js';
+export * from './player/Body/Body.js';
+export * from './player/Body/Body.config.js';
+export type { PlayerBody } from './player/Body/Body.types.js';
 export * from './player/Duck/Duck.config.js';
+export { TIME_TO_DUCK_MS, TIME_TO_UNDUCK_MS } from './player/SourceDuck/SourceDuck.config.js';
 export * from './player/Ladder/Ladder.config.js';
 export * from './player/StepMove/StepMove.config.js';
 export * from './player/TryPlayerMove/TryPlayerMove.config.js';
